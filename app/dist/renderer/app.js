@@ -45773,8 +45773,10 @@ function App() {
     setNotion(b.notion);
     setDataDirectory(b.dataDirectory || "");
     setProjects(b.projects);
-    const last = b.projects.find((p) => p.id === localStorage.getItem("shotplan-last-project"));
+    const lastItem = b.projects.find((p) => p.id === localStorage.getItem("shotplan-last-project"));
+    const last = lastItem ? await api.open(lastItem.id).catch(() => null) : null;
     if (last) {
+      setProjects((old) => old.map((x) => x.id === last.id ? last : x));
       setCurrent(last);
       setTab(last.doc.plan?.shots.length ? "shots" : "brief");
     }
@@ -45814,8 +45816,19 @@ function App() {
     changed(false);
   };
   const canLeave = () => !dirty || window.confirm("\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uBCC0\uACBD\uC0AC\uD56D\uC774 \uC788\uC2B5\uB2C8\uB2E4. \uB2E4\uB978 \uD654\uBA74\uC744 \uC5F4\uAE4C\uC694?");
-  const open2 = (p) => {
+  const open2 = (item) => {
     if (!canLeave()) return;
+    if (item.partial) {
+      void run("\uD504\uB85C\uC81D\uD2B8\uB97C \uC5EC\uB294 \uC911", async () => {
+        const full = await api.open(item.id);
+        setProjects((old) => old.map((x) => x.id === full.id ? full : x));
+        show(full);
+      });
+      return;
+    }
+    show(item);
+  };
+  const show = (p) => {
     setToast(null);
     setCurrent(p);
     setTab("brief");
@@ -45967,8 +45980,8 @@ ${text}`;
         notify("\uCD2C\uC601\uC548 \uCD08\uC548\uC744 \uC800\uC7A5\uD588\uC2B5\uB2C8\uB2E4. Word\uB85C \uD655\uC778\uD558\uACE0 \uC81C\uC791\uC9C4 \uAC80\uC218\uB97C \uC9C4\uD589\uD574 \uC8FC\uC138\uC694.");
       } catch (error62) {
         try {
-          const b = await api.bootstrap(), latest = b.projects.find((x) => x.id === p.id);
-          setProjects(b.projects);
+          const b = await api.bootstrap(), latest = b.projects.some((x) => x.id === p.id) ? await api.open(p.id) : null;
+          setProjects(b.projects.map((x) => latest && x.id === latest.id ? latest : x));
           if (latest && latest.revision >= p.revision) accept(latest);
         } catch {
         }
