@@ -23401,8 +23401,8 @@ var AiConnection = class {
 
 // src/storage.ts
 import { join as join3 } from "node:path";
-import { readdir } from "node:fs/promises";
-import { randomUUID as randomUUID3 } from "node:crypto";
+import { readdir, readFile as readAssetFile, unlink as unlinkAsset, stat as statAsset } from "node:fs/promises";
+import { randomUUID as randomUUID3, createHash as createAssetHash } from "node:crypto";
 
 // src/shared/notion.ts
 var idPattern = /([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:$|\/)/i;
@@ -24014,6 +24014,11 @@ function toCsv(p) {
 }
 
 // src/storage.ts
+var STORE_DATA_IMAGE = /^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/=]+)$/;
+var STORE_ASSET_REF = /^shotplan-asset:([0-9a-f]{64}\.(jpg|png|webp|gif))$/;
+var STORE_ASSET_FILE = /^[0-9a-f]{64}\.(jpg|png|webp|gif)(\.[0-9a-f-]{36}\.tmp)?$/;
+var STORE_ASSET_EXT = { jpeg: "jpg", png: "png", webp: "webp", gif: "gif" };
+var STORE_ASSET_MIME = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" };
 var ProjectStore = class {
   constructor(root) {
     this.root = root;
@@ -24040,9 +24045,91 @@ var ProjectStore = class {
     if (!p) throw new Error("\uD504\uB85C\uC81D\uD2B8\uB97C \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.");
     return p;
   }
-  view(p) {
+  // \uC774\uBBF8\uC9C0 \uBD84\uB9AC \uC800\uC7A5: \uBB38\uC11C \uC548\uC758 \uC774\uBBF8\uC9C0(data URL)\uB294 \uD504\uB85C\uC81D\uD2B8\uBCC4 \uD3F4\uB354(<id>.assets)\uC5D0
+  // \uB0B4\uC6A9 \uD574\uC2DC \uC774\uB984\uC758 \uD30C\uC77C\uB85C \uD55C \uBC88\uB9CC \uC800\uC7A5\uD558\uACE0, \uBB38\uC11C\uC5D0\uB294 "shotplan-asset:<\uD574\uC2DC>.jpg" \uCC38\uC870\uB9CC \uB0A8\uAE34\uB2E4.
+  // \uADF8\uB798\uC11C \uAC19\uC740 \uC774\uBBF8\uC9C0\uAC00 \uC5EC\uB7EC \uBC84\uC804\uC5D0 \uC788\uC5B4\uB3C4 \uD30C\uC77C\uC740 \uD558\uB098\uBFD0\uC774\uB2E4.
+  assetDir(owner, id) {
+    this.file(owner, id);
+    return join3(this.root, owner, id + ".assets");
+  }
+  async dehydrate(owner, id, value, used) {
+    if (typeof value === "string") {
+      const ref = STORE_ASSET_REF.exec(value);
+      if (ref) {
+        used.add(ref[1]);
+        return value;
+      }
+      const m = value.length >= 256 ? STORE_DATA_IMAGE.exec(value) : null;
+      if (!m) return value;
+      const ext = STORE_ASSET_EXT[m[1]], name = createAssetHash("sha256").update(m[2]).digest("hex") + "." + ext;
+      if (!used.has(name)) {
+        used.add(name);
+        const path = join3(this.assetDir(owner, id), name);
+        const exists = await statAsset(path).then(() => true, (e2) => {
+          if (e2.code === "ENOENT") return false;
+          throw e2;
+        });
+        if (!exists) await atomicWrite(path, Buffer.from(m[2], "base64"));
+      }
+      return "shotplan-asset:" + name;
+    }
+    if (Array.isArray(value)) {
+      const out = [];
+      for (const item of value) out.push(await this.dehydrate(owner, id, item, used));
+      return out;
+    }
+    if (value && typeof value === "object") {
+      const out = {};
+      for (const [k, v] of Object.entries(value)) out[k] = await this.dehydrate(owner, id, v, used);
+      return out;
+    }
+    return value;
+  }
+  async hydrate(owner, id, value, cache = /* @__PURE__ */ new Map()) {
+    if (typeof value === "string") {
+      const m = STORE_ASSET_REF.exec(value);
+      if (!m) return value;
+      if (!cache.has(m[1])) {
+        let data = "";
+        try {
+          data = "data:" + STORE_ASSET_MIME[m[2]] + ";base64," + (await readAssetFile(join3(this.assetDir(owner, id), m[1]))).toString("base64");
+        } catch (e2) {
+          if (e2.code !== "ENOENT") throw e2;
+        }
+        cache.set(m[1], data);
+      }
+      return cache.get(m[1]);
+    }
+    if (Array.isArray(value)) {
+      const out = [];
+      for (const item of value) out.push(await this.hydrate(owner, id, item, cache));
+      return out;
+    }
+    if (value && typeof value === "object") {
+      const out = {};
+      for (const [k, v] of Object.entries(value)) out[k] = await this.hydrate(owner, id, v, cache);
+      return out;
+    }
+    return value;
+  }
+  // \uC774\uBBF8\uC9C0 \uD30C\uC77C\uC744 \uBA3C\uC800 \uC4F0\uACE0 \u2192 \uD504\uB85C\uC81D\uD2B8 JSON\uC744 \uC4F0\uACE0 \u2192 \uC5B4\uB290 \uBC84\uC804\uC5D0\uC11C\uB3C4 \uC4F0\uC9C0 \uC54A\uB294 \uC774\uBBF8\uC9C0 \uD30C\uC77C\uC744 \uC9C0\uC6B4\uB2E4.
+  // \uC608\uC804 \uD615\uC2DD(\uC774\uBBF8\uC9C0\uAC00 JSON \uC548\uC5D0 \uADF8\uB300\uB85C \uB4E0 \uD30C\uC77C)\uB3C4 \uC774\uB54C \uD568\uAED8 \uC0C8 \uD615\uC2DD\uC73C\uB85C \uBC14\uB010\uB2E4.
+  async write(owner, p) {
+    const used = /* @__PURE__ */ new Set(), versions = [];
+    for (const v of p.versions) versions.push({ ...v, doc: await this.dehydrate(owner, p.id, v.doc, used) });
+    await atomicWrite(this.file(owner, p.id), JSON.stringify({ ...p, versions }));
+    let names = [];
+    try {
+      names = await readdir(this.assetDir(owner, p.id));
+    } catch (e2) {
+      if (e2.code !== "ENOENT") throw e2;
+    }
+    for (const name of names) if (!used.has(name) && STORE_ASSET_FILE.test(name)) await unlinkAsset(join3(this.assetDir(owner, p.id), name)).catch(() => {
+    });
+  }
+  async view(owner, p) {
     const v = p.versions.at(-1);
-    return { id: p.id, ownerName: p.ownerName, canEdit: true, revision: v.revision, status: v.status, updatedAt: v.at, doc: documentSchema.parse(v.doc) };
+    return { id: p.id, ownerName: p.ownerName, canEdit: true, revision: v.revision, status: v.status, updatedAt: v.at, doc: documentSchema.parse(await this.hydrate(owner, p.id, v.doc)) };
   }
   async list(owner) {
     let files;
@@ -24054,12 +24141,12 @@ var ProjectStore = class {
     }
     const result = [];
     for (const f of files.filter((f2) => /^p_[0-9a-f-]{36}\.json$/.test(f2))) {
-      result.push(this.view(await this.raw(owner, f.slice(0, -5))));
+      result.push(await this.view(owner, await this.raw(owner, f.slice(0, -5))));
     }
     return result.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
   async get(owner, id) {
-    return this.view(await this.raw(owner, id));
+    return this.view(owner, await this.raw(owner, id));
   }
   async create(owner, author, input2) {
     const doc = documentSchema.parse(input2);
@@ -24069,8 +24156,8 @@ var ProjectStore = class {
     doc.visibility = "private";
     const id = "p_" + randomUUID3();
     const p = { id, ownerName: author, versions: [{ revision: 1, doc, status: "draft", at: (/* @__PURE__ */ new Date()).toISOString(), author }] };
-    await atomicWrite(this.file(owner, id), JSON.stringify(p));
-    return this.view(p);
+    await this.write(owner, p);
+    return this.view(owner, p);
   }
   async save(owner, author, id, revision, input2, approve = false) {
     return this.locked(owner + ":" + id, async () => {
@@ -24087,8 +24174,8 @@ var ProjectStore = class {
       }
       p.versions.push({ revision: revision + 1, doc, status: approve ? "approved" : "draft", at: (/* @__PURE__ */ new Date()).toISOString(), author });
       if (p.versions.length > 100) p.versions = p.versions.slice(-100);
-      await atomicWrite(this.file(owner, id), JSON.stringify(p));
-      return this.view(p);
+      await this.write(owner, p);
+      return this.view(owner, p);
     });
   }
   async history(owner, id) {
@@ -24097,7 +24184,7 @@ var ProjectStore = class {
   async version(owner, id, revision) {
     const p = await this.raw(owner, id), v = p.versions.find((v2) => v2.revision === revision);
     if (!v) throw new Error("\uC800\uC7A5 \uBC84\uC804\uC744 \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.");
-    return documentSchema.parse(v.doc);
+    return documentSchema.parse(await this.hydrate(owner, id, v.doc));
   }
 };
 
