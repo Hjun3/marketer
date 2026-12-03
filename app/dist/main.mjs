@@ -24127,6 +24127,11 @@ var ProjectStore = class {
     for (const name of names) if (!used.has(name) && STORE_ASSET_FILE.test(name)) await unlinkAsset(join3(this.assetDir(owner, p.id), name)).catch(() => {
     });
   }
+  // 목록 화면용 요약: 이미지를 읽지 않는다. 문서 전체는 프로젝트를 열 때 get()으로 가져온다.
+  summary(p) {
+    const v = p.versions.at(-1);
+    return { id: p.id, ownerName: p.ownerName, canEdit: true, revision: v.revision, status: v.status, updatedAt: v.at, partial: true, doc: { title: String(v.doc?.title || "") } };
+  }
   async view(owner, p) {
     const v = p.versions.at(-1);
     return { id: p.id, ownerName: p.ownerName, canEdit: true, revision: v.revision, status: v.status, updatedAt: v.at, doc: documentSchema.parse(await this.hydrate(owner, p.id, v.doc)) };
@@ -24141,7 +24146,7 @@ var ProjectStore = class {
     }
     const result = [];
     for (const f of files.filter((f2) => /^p_[0-9a-f-]{36}\.json$/.test(f2))) {
-      result.push(await this.view(owner, await this.raw(owner, f.slice(0, -5))));
+      result.push(this.summary(await this.raw(owner, f.slice(0, -5))));
     }
     return result.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
@@ -26475,6 +26480,7 @@ if (single) {
       handle2("cancel", () => {
         job?.abort();
       });
+      handle2("open", async (id) => store.get((await identity()).owner, external_exports.string().max(80).parse(id)));
       handle2("history", async (id) => store.history((await identity()).owner, external_exports.string().parse(id)));
       handle2("version", async (id, revision) => store.version((await identity()).owner, external_exports.string().parse(id), external_exports.number().int().parse(revision)));
       handle2("dirty", (value) => {
