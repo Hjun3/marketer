@@ -1,0 +1,5 @@
+Shotplan 0.6.0
+Electron runtime: MIT; Chromium and additional components: see LICENSE and LICENSES.chromium.html at package root.
+Bundled independent libraries: React, React DOM, Zod, jose, fflate, lucide-react, Mozilla PDF.js, MP4Box.js (BSD-3-Clause). See included licenses.
+No code or assets from the Sign-in with ChatGPT DevKit are included.
+This package contains no account tokens, API keys, personal projects, reference videos, or login profile data.
