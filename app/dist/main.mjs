@@ -26111,7 +26111,7 @@ function monitorGeneration(controller, mode, cutCount, emit, clock = scheduler) 
     emit(`${subject} \xB7 ${saving ? "\uACB0\uACFC \uAC80\uC99D\xB7\uC800\uC7A5 \uC911" : characters ? `\uC751\uB2F5 \uBC1B\uB294 \uC911 ${characters.toLocaleString("ko-KR")}\uC790` : "AI\uAC00 \uB0B4\uC6A9\uC744 \uAD6C\uC131\uD558\uB294 \uC911"} \xB7 \uACBD\uACFC ${elapsed}`);
   };
   report();
-  const interval = clock.every(report, 5e3), deadline = clock.after(() => {
+  const interval = clock.every(report, 1e3), deadline = clock.after(() => {
     if (!disposed) controller.abort(new GenerationTimeout(mode));
   }, GENERATION_TIMEOUT_MS[mode]);
   return {
