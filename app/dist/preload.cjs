@@ -21,6 +21,7 @@ var bridge = {
     return () => import_electron.ipcRenderer.removeListener("close-request", receive);
   },
   confirmClose: () => call("close-confirmed"),
+  sendFeedback: (value) => call("feedback-send", value),
   bootstrap: () => call("bootstrap"),
   login: (id) => call("login", id),
   selectAccount: (id) => call("select-account", id),

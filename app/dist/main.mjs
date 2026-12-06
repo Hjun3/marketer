@@ -26240,6 +26240,23 @@ app.on("ready", () => trace("ready"));
 app.on("will-quit", () => trace("will-quit"));
 process.on("exit", (code) => trace("exit " + code));
 for (const name of ["session", "logs", "crashes"]) mkdirSync(join5(dataDir, name), { recursive: true });
+// 피드백을 받을 구글 폼. action은 폼의 formResponse 주소, entries는 질문별 entry 번호(예: "entry.123456").
+var FEEDBACK_FORM = { action: "", entries: { kind: "", text: "", version: "", context: "", contact: "" } };
+var FEEDBACK_KINDS = ["오류", "불편한 점", "기능 제안", "기타"];
+async function sendFeedback(input2) {
+  const v = external_exports.object({ kind: external_exports.enum(FEEDBACK_KINDS), text: external_exports.string().trim().min(1).max(4e3), contact: external_exports.string().trim().max(200), context: external_exports.string().max(3e3) }).strict().parse(input2);
+  const f = FEEDBACK_FORM;
+  if (!/^https:\/\/docs\.google\.com\/forms\/d\/e\/[\w-]+\/formResponse$/.test(f.action) || Object.values(f.entries).some((e2) => !/^entry\.\d+$/.test(e2))) throw new Error("피드백을 받을 주소가 아직 설정되지 않았습니다.");
+  const body = new URLSearchParams();
+  body.set(f.entries.kind, v.kind);
+  body.set(f.entries.text, v.text);
+  body.set(f.entries.version, `${app.getVersion()} · ${process.platform}`);
+  body.set(f.entries.context, v.context);
+  body.set(f.entries.contact, v.contact);
+  const r = await fetch(f.action, { method: "POST", body, redirect: "manual", signal: AbortSignal.timeout(15e3) });
+  if (r.status >= 400) throw new Error(`피드백 서버가 응답하지 않았습니다 (${r.status}).`);
+  return true;
+}
 function appMessageWindow(title, message, parent = null) {
   const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const html = `<!doctype html><html lang="ko"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>${esc(title)}</title><style>html,body{margin:0;height:100%;background:#f5f4f0;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#263538}body{display:flex;align-items:center;justify-content:center}.box{background:#fff;border:1px solid #e0e4da;border-radius:12px;box-shadow:0 20px 50px #1d2a2a22;padding:24px 26px 20px;width:calc(100% - 48px);box-sizing:border-box}h1{font-size:15px;margin:0 0 10px}p{font-size:13px;line-height:1.65;margin:0 0 20px;white-space:pre-wrap;word-break:break-all}div.r{display:flex;justify-content:flex-end}button{background:#263538;color:#fff;border:0;border-radius:7px;padding:9px 18px;font-size:13px;cursor:pointer;outline:none}button:focus-visible{box-shadow:0 0 0 3px #c9d6bc}</style><div class="box"><h1>${esc(title)}</h1><p>${esc(message)}</p><div class="r"><button id="ok" autofocus>확인</button></div></div><script>document.getElementById("ok").onclick=()=>window.close();document.addEventListener("keydown",(e)=>{if(e.key==="Escape"||e.key==="Enter")window.close();});</script></html>`;
@@ -26549,6 +26566,7 @@ if (single) {
       });
       handle2("usage", async () => shell.openExternal((await auth.session()).provider === "gemini" ? "https://aistudio.google.com/usage" : "https://chatgpt.com/#settings/Usage"));
       handle2("close", () => window?.close());
+      handle2("feedback-send", (value) => sendFeedback(value));
       handle2("close-confirmed", () => {
         if (job) return false;
         allowClose = true;

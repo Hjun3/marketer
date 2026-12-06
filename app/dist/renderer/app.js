@@ -45712,6 +45712,7 @@ function RecoveryPanel({ message, onAction, onClose, disabled }) {
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { children: [
       advice.action && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { disabled, onClick: () => onAction(advice.action), children: advice.label }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { onClick: () => feedbackDialog({ kind: "\uC624\uB958", context: "\uC624\uB958: " + message, note: "\uC624\uB958 \uBB38\uAD6C" }), children: "\uC774 \uC624\uB958 \uC54C\uB9AC\uAE30" }),
       /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { disabled, onClick: onClose, children: "\uC548\uB0B4 \uB2EB\uAE30" })
     ] })
   ] });
@@ -45824,6 +45825,67 @@ function changesDialog(title, items) {
     if (e.target === back) close();
   });
   ok.focus();
+}
+var MessageSquare = createLucideIcon("message-square", [["path", { d: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", key: "ms1" }]]);
+function feedbackDialog({ kind = "불편한 점", context = "", note = "" } = {}) {
+  if (document.querySelector(".feedback-box")) return;
+  const el = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+  const previous = document.activeElement;
+  const select = el("select", {}, ...["오류", "불편한 점", "기능 제안", "기타"].map((k) => el("option", { value: k, textContent: k, selected: k === kind })));
+  const text = el("textarea", { maxLength: 4e3, placeholder: "어떤 화면에서 무엇을 하다가 어떤 점이 불편했는지, 또는 어떤 기능이 있으면 좋을지 적어 주세요." });
+  const contact = el("input", { maxLength: 200, placeholder: "답변이 필요하면 이름이나 연락처 (선택)" });
+  const status = el("p", { className: "feedback-status" });
+  const cancel = el("button", { textContent: "닫기" }), send = el("button", { className: "primary", textContent: "보내기" });
+  const info = el("small", { textContent: "함께 보내는 정보: 앱 버전, 운영체제, 현재 화면" + (note ? ", " + note : "") + ". 기획안·프로젝트 내용은 보내지 않습니다." });
+  const box = el("div", { className: "confirm-box feedback-box" }, el("h3", { textContent: "피드백 보내기" }), el("label", {}, el("span", { textContent: "종류" }), select), el("label", {}, el("span", { textContent: "내용" }), text), el("label", {}, el("span", { textContent: "연락처" }), contact), info, status, el("div", { className: "confirm-actions" }, cancel, send));
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-modal", "true");
+  const back = el("div", { className: "confirm-backdrop" }, box);
+  document.body.append(back);
+  const close = () => {
+    document.removeEventListener("keydown", key, true);
+    back.remove();
+    previous?.focus?.();
+  };
+  const key = (e) => {
+    if (e.key === "Escape" && !text.value.trim() && !send.disabled) {
+      e.preventDefault();
+      close();
+    }
+  };
+  document.addEventListener("keydown", key, true);
+  cancel.onclick = close;
+  send.onclick = async () => {
+    if (!text.value.trim()) {
+      status.textContent = "내용을 적어 주세요.";
+      text.focus();
+      return;
+    }
+    send.disabled = cancel.disabled = true;
+    status.className = "feedback-status";
+    status.textContent = "보내는 중…";
+    try {
+      await window.shotplan.sendFeedback({ kind: select.value, text: text.value, contact: contact.value, context });
+      box.replaceChildren(el("h3", { textContent: "보내 주셔서 감사합니다" }), el("p", { textContent: "보내 주신 내용은 다음 업데이트에 참고하겠습니다." }), el("div", { className: "confirm-actions" }, Object.assign(el("button", { className: "primary", textContent: "닫기" }), { onclick: close })));
+      box.querySelector("button").focus();
+    } catch (error) {
+      const copy = `[${select.value}] ${text.value}\n${context}`;
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(copy);
+        copied = true;
+      } catch {
+      }
+      status.className = "feedback-status error";
+      status.textContent = String(error?.message || error).replace(/^Error: /, "") + (copied ? " 적은 내용은 클립보드에 복사해 두었습니다." : "");
+      send.disabled = cancel.disabled = false;
+    }
+  };
+  text.focus();
 }
 function confirmDialog(message, okLabel = "\uD655\uC778", cancelLabel = "\uCDE8\uC18C") {
   return new Promise((resolve) => {
@@ -46245,6 +46307,10 @@ ${text}`;
         }, disabled, children: [
           /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Users, { size: 16 }),
           "\uD300 \uBC30\uD3EC & \uC0AC\uC6A9 \uC548\uB0B4"
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { onClick: () => feedbackDialog({ context: "\uD654\uBA74: " + (current ? tabs.find((t) => t.id === tab)?.name || tab : "\uD648") }), children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(MessageSquare, { size: 16 }),
+          "\uD53C\uB4DC\uBC31 \uBCF4\uB0B4\uAE30"
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("p", { children: [
           "\uAC1C\uC778 \uACC4\uC815\uC73C\uB85C \uC2E4\uD589",
@@ -46879,7 +46945,7 @@ ${text}`;
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("footer", { children: [
         /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { title: dataDirectory, children: "\uAC1C\uC778 PC\uC5D0 \uC800\uC7A5 \xB7 \uACF5\uC720\uB294 \uD504\uB85C\uC81D\uD2B8 \uD30C\uC77C\uB85C" }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: "SHOTPLAN 0.6.0 \xB7 \uAD11\uACE0 / \uBE0C\uB79C\uB4DC / \uC81C\uD488" }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: "SHOTPLAN 0.7.0 \xB7 \uAD11\uACE0 / \uBE0C\uB79C\uB4DC / \uC81C\uD488" }),
         /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { onClick: () => void api.usage(), children: [
           "AI \uC0AC\uC6A9\uB7C9 \uD655\uC778 ",
           /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(ArrowUpRight, { size: 12 })
