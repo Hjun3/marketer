@@ -45951,6 +45951,7 @@ function App() {
   };
   const generate = async (mode, only = null) => {
     if (!current) return;
+    if (only && !await confirmDialog(`${only.label} \uCEF7\uB9CC \uB2E4\uC2DC \uC501\uB2C8\uB2E4.${String(current.doc.revisionRequests?.[only.label] || "").trim() ? " \uC801\uC5B4 \uB454 \uC218\uC815 \uC694\uCCAD\uC744 \uBC18\uC601\uD569\uB2C8\uB2E4." : ""} \uB2E4\uB978 \uCEF7\uC740 \uADF8\uB300\uB85C \uB450\uACE0, \uCD2C\uC601 \uC900\uBE44\uC548\uACFC \uC694\uC57D\uC740 \uC0C8 \uCEF7\uC5D0 \uB9DE\uCDB0 \uB2E4\uC2DC \uC791\uC131\uB429\uB2C8\uB2E4. \uACC4\uC18D\uD560\uAE4C\uC694?`)) return;
     if (!only && current.doc.plan?.shots.some((s) => !s.locked) && !await confirmDialog(mode === "analysis" ? "\uB2E4\uC2DC \uBD84\uC11D\uD558\uBA74 \uC7A0\uAE30\uC9C0 \uC54A\uC740 \uAE30\uC874 \uCEF7\uC740 \uC0C8 \uCD08\uC548\uC73C\uB85C \uB300\uCCB4\uB429\uB2C8\uB2E4. \uACC4\uC18D\uD560\uAE4C\uC694?" : "\uC7A0\uAE30\uC9C0 \uC54A\uC740 \uCEF7\uC744 \uC0C8 \uC81C\uC548\uC73C\uB85C \uBC14\uAFC9\uB2C8\uB2E4. \uC800\uC7A5\uB41C \uC774\uC804 \uBC84\uC804\uC740 \uAE30\uB85D\uC5D0\uC11C \uBCF5\uC6D0\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uACC4\uC18D\uD560\uAE4C\uC694?")) return;
     void run(only ? `${only.label} \uCEF7\uC744 \uB2E4\uC2DC \uC4F0\uB294 \uC911` : mode === "analysis" ? "\uC6D0\uBB38\uC5D0\uC11C \uC694\uAD6C\uC0AC\uD56D\uC744 \uBD84\uC11D\uD558\uB294 \uC911" : "\uCD2C\uC601\uC548\uC744 \uAD6C\uC131\uD558\uB294 \uC911", async () => {
       let p = current;
@@ -46147,7 +46148,7 @@ ${text}`;
           current ? current.doc.title : tab === "guide" ? "\uD300 \uC0AC\uC6A9 \uC548\uB0B4" : "\uC2DC\uC791\uD558\uAE30"
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "account", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { onClick: openGemini, disabled, children: "\uBB34\uB8CC AI \uC5F0\uACB0" }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { onClick: () => geminiOpen ? setGeminiOpen(false) : openGemini(), disabled, children: "\uBB34\uB8CC AI \uC5F0\uACB0" }),
           /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "connection-dot " + (session?.sharing ? "on" : "") }),
           /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { children: [
             session?.connected ? session.email || session.name : "AI \uBBF8\uC5F0\uACB0",
