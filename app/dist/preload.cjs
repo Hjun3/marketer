@@ -15,6 +15,12 @@ var bridge = {
     import_electron.ipcRenderer.on("job-progress", receive);
     return () => import_electron.ipcRenderer.removeListener("job-progress", receive);
   },
+  onCloseRequest: (listener) => {
+    const receive = (_event, info) => listener({ job: !!info?.job });
+    import_electron.ipcRenderer.on("close-request", receive);
+    return () => import_electron.ipcRenderer.removeListener("close-request", receive);
+  },
+  confirmClose: () => call("close-confirmed"),
   bootstrap: () => call("bootstrap"),
   login: (id) => call("login", id),
   selectAccount: (id) => call("select-account", id),

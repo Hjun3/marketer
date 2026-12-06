@@ -45825,7 +45825,7 @@ function changesDialog(title, items) {
   });
   ok.focus();
 }
-function confirmDialog(message, okLabel = "\uD655\uC778") {
+function confirmDialog(message, okLabel = "\uD655\uC778", cancelLabel = "\uCDE8\uC18C") {
   return new Promise((resolve) => {
     const previous = document.activeElement, back = document.createElement("div"), box = document.createElement("div"), text = document.createElement("p"), row = document.createElement("div"), cancel = document.createElement("button"), ok = document.createElement("button");
     back.className = "confirm-backdrop";
@@ -45834,10 +45834,11 @@ function confirmDialog(message, okLabel = "\uD655\uC778") {
     box.setAttribute("aria-modal", "true");
     text.textContent = message;
     row.className = "confirm-actions";
-    cancel.textContent = "\uCDE8\uC18C";
+    cancel.textContent = cancelLabel || "";
     ok.className = "primary";
     ok.textContent = okLabel;
-    row.append(cancel, ok);
+    if (cancelLabel) row.append(cancel);
+    row.append(ok);
     box.append(text, row);
     back.append(box);
     document.body.append(back);
@@ -45939,6 +45940,19 @@ function App() {
     void run("\uC791\uC5C5 \uACF5\uAC04\uC744 \uC5EC\uB294 \uC911", bootstrap);
   }, []);
   (0, import_react8.useEffect)(() => api.onProgress((message) => setBusy(message)), []);
+  (0, import_react8.useEffect)(() => {
+    let asking = false;
+    return api.onCloseRequest(async ({ job }) => {
+      if (asking || document.querySelector(".confirm-backdrop")) return;
+      asking = true;
+      try {
+        if (job) await confirmDialog("\uC9C4\uD589 \uC911\uC778 \uC0DD\uC131\uC744 \uC911\uC9C0\uD55C \uB4A4 \uC885\uB8CC\uD574 \uC8FC\uC138\uC694.", "\uD655\uC778", null);
+        else if (await confirmDialog("\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uBCC0\uACBD\uC0AC\uD56D\uC774 \uC788\uC2B5\uB2C8\uB2E4. \uC800\uC7A5\uD558\uC9C0 \uC54A\uACE0 \uC885\uB8CC\uD560\uAE4C\uC694?", "\uC800\uC7A5\uD558\uC9C0 \uC54A\uACE0 \uC885\uB8CC", "\uACC4\uC18D \uC791\uC5C5")) await api.confirmClose();
+      } finally {
+        asking = false;
+      }
+    });
+  }, []);
   (0, import_react8.useEffect)(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [current?.id, tab]);

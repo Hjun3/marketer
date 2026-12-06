@@ -26236,11 +26236,23 @@ app.on("ready", () => trace("ready"));
 app.on("will-quit", () => trace("will-quit"));
 process.on("exit", (code) => trace("exit " + code));
 for (const name of ["session", "logs", "crashes"]) mkdirSync(join5(dataDir, name), { recursive: true });
+function appMessageWindow(title, message, parent = null) {
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const html = `<!doctype html><html lang="ko"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>${esc(title)}</title><style>html,body{margin:0;height:100%;background:#f5f4f0;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#263538}body{display:flex;align-items:center;justify-content:center}.box{background:#fff;border:1px solid #e0e4da;border-radius:12px;box-shadow:0 20px 50px #1d2a2a22;padding:24px 26px 20px;width:calc(100% - 48px);box-sizing:border-box}h1{font-size:15px;margin:0 0 10px}p{font-size:13px;line-height:1.65;margin:0 0 20px;white-space:pre-wrap;word-break:break-all}div.r{display:flex;justify-content:flex-end}button{background:#263538;color:#fff;border:0;border-radius:7px;padding:9px 18px;font-size:13px;cursor:pointer;outline:none}button:focus-visible{box-shadow:0 0 0 3px #c9d6bc}</style><div class="box"><h1>${esc(title)}</h1><p>${esc(message)}</p><div class="r"><button id="ok" autofocus>확인</button></div></div><script>document.getElementById("ok").onclick=()=>window.close();document.addEventListener("keydown",(e)=>{if(e.key==="Escape"||e.key==="Enter")window.close();});</script></html>`;
+  return app.whenReady().then(() => new Promise((resolve) => {
+    const w = new BrowserWindow({ width: 460, height: 260, useContentSize: true, resizable: false, minimizable: false, maximizable: false, autoHideMenuBar: true, title, backgroundColor: "#f5f4f0", parent: parent && !parent.isDestroyed() ? parent : void 0, modal: !!(parent && !parent.isDestroyed()), webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+    w.setMenu(null);
+    w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    w.webContents.on("will-navigate", (e2) => e2.preventDefault());
+    w.on("closed", () => resolve());
+    void w.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
+  })).catch(() => {
+  });
+}
 process.on("unhandledRejection", (error62) => {
   const message2 = redactError(error62);
   writeFileSync(join5(dataDir, "startup-error.txt"), message2, "utf8");
-  dialog.showErrorBox("Shotplan \uC2DC\uC791 \uC624\uB958", message2);
-  app.quit();
+  void appMessageWindow("Shotplan \uC2DC\uC791 \uC624\uB958", message2).then(() => app.quit());
 });
 app.setPath("sessionData", join5(dataDir, "session"));
 app.setPath("logs", join5(dataDir, "logs"));
@@ -26248,12 +26260,10 @@ app.setPath("crashDumps", join5(dataDir, "crashes"));
 var releaseRuntime;
 try {
   releaseRuntime = import_proper_lockfile.default.lockSync(dataDir, { realpath: false, lockfilePath: join5(dataDir, "runtime.lock"), stale: 3e4, update: 1e4, onCompromised: () => {
-    dialog.showErrorBox("Shotplan", "\uB2E4\uB978 \uC2E4\uD589\uACFC \uC800\uC7A5 \uCDA9\uB3CC\uC774 \uAC10\uC9C0\uB418\uC5C8\uC2B5\uB2C8\uB2E4. \uD504\uB85C\uADF8\uB7A8\uC744 \uC885\uB8CC\uD558\uACE0 \uB2E4\uC2DC \uC5F4\uC5B4 \uC8FC\uC138\uC694.");
-    app.quit();
+    void appMessageWindow("Shotplan", "\uB2E4\uB978 \uC2E4\uD589\uACFC \uC800\uC7A5 \uCDA9\uB3CC\uC774 \uAC10\uC9C0\uB418\uC5C8\uC2B5\uB2C8\uB2E4. \uD504\uB85C\uADF8\uB7A8\uC744 \uC885\uB8CC\uD558\uACE0 \uB2E4\uC2DC \uC5F4\uC5B4 \uC8FC\uC138\uC694.", BrowserWindow.getAllWindows()[0]).then(() => app.quit());
   } });
 } catch {
-  dialog.showErrorBox("Shotplan", "\uD504\uB85C\uADF8\uB7A8\uC774 \uC774\uBBF8 \uC2E4\uD589 \uC911\uC774\uAC70\uB098 \uC800\uC7A5 \uACF5\uAC04\uC744 \uC7A0\uAE00 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. \uAE30\uC874 \uD504\uB85C\uADF8\uB7A8\uC744 \uB2EB\uC740 \uB4A4 \uB2E4\uC2DC \uC5F4\uC5B4 \uC8FC\uC138\uC694.");
-  app.quit();
+  void appMessageWindow("Shotplan", "\uD504\uB85C\uADF8\uB7A8\uC774 \uC774\uBBF8 \uC2E4\uD589 \uC911\uC774\uAC70\uB098 \uC800\uC7A5 \uACF5\uAC04\uC744 \uC7A0\uAE00 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4. \uAE30\uC874 \uD504\uB85C\uADF8\uB7A8\uC744 \uB2EB\uC740 \uB4A4 \uB2E4\uC2DC \uC5F4\uC5B4 \uC8FC\uC138\uC694.").then(() => app.quit());
 }
 var single = !!releaseRuntime;
 trace("runtime-lock " + single);
@@ -26265,7 +26275,7 @@ app.on("will-quit", () => {
   }
 });
 if (single) {
-  let window = null, dirty = false, job = null;
+  let window = null, dirty = false, job = null, allowClose = false;
   const buildDir = fileURLToPath(new URL(".", import.meta.url)), renderer = join5(buildDir, "renderer"), appUrl = "shotplan://app/index.html";
   void app.whenReady().then(async () => {
     trace("ready-awaited");
@@ -26535,6 +26545,12 @@ if (single) {
       });
       handle2("usage", async () => shell.openExternal((await auth.session()).provider === "gemini" ? "https://aistudio.google.com/usage" : "https://chatgpt.com/#settings/Usage"));
       handle2("close", () => window?.close());
+      handle2("close-confirmed", () => {
+        if (job) return false;
+        allowClose = true;
+        setImmediate(() => window?.close());
+        return true;
+      });
       handle2("import-brief", async () => {
         noJob();
         const selection = await dialog.showOpenDialog(window, { title: "\uC601\uC0C1 \uAE30\uD68D\uC548 \uBD88\uB7EC\uC624\uAE30", properties: ["openFile"], filters: [{ name: "\uAE30\uD68D \uBB38\uC11C", extensions: ["txt", "md", "docx", "pptx", "pdf"] }] });
@@ -26583,12 +26599,12 @@ if (single) {
       window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
       window.webContents.on("will-navigate", (e2) => e2.preventDefault());
       window.on("close", (e2) => {
-        if (job) {
+        if (allowClose) return;
+        if ((job || dirty) && !window.webContents.isCrashed()) {
           e2.preventDefault();
-          dialog.showMessageBoxSync(window, { type: "info", message: "\uC9C4\uD589 \uC911\uC778 \uC0DD\uC131\uC744 \uC911\uC9C0\uD55C \uB4A4 \uC885\uB8CC\uD574 \uC8FC\uC138\uC694." });
+          window.webContents.send("close-request", { job: !!job });
           return;
         }
-        if (dirty && dialog.showMessageBoxSync(window, { type: "question", buttons: ["\uACC4\uC18D \uC791\uC5C5", "\uC800\uC7A5\uD558\uC9C0 \uC54A\uACE0 \uC885\uB8CC"], defaultId: 0, cancelId: 0, message: "\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uBCC0\uACBD\uC0AC\uD56D\uC774 \uC788\uC2B5\uB2C8\uB2E4." }) === 0) e2.preventDefault();
       });
       trace("window-created");
       await window.loadURL(appUrl);
@@ -26602,7 +26618,6 @@ if (single) {
   }).catch((error62) => {
     const message2 = redactError(error62);
     writeFileSync(join5(dataDir, "startup-error.txt"), message2, "utf8");
-    dialog.showErrorBox("Shotplan \uC2DC\uC791 \uC624\uB958", message2);
-    app.quit();
+    void appMessageWindow("Shotplan \uC2DC\uC791 \uC624\uB958", message2).then(() => app.quit());
   });
 }
