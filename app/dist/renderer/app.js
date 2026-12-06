@@ -45723,6 +45723,108 @@ var api = window.shotplan;
 var tabs = [{ id: "brief", name: "\uAE30\uD68D\uC548 & \uC81C\uC791 \uC870\uAC74", icon: FileText }, { id: "reference", name: "\uB808\uD37C\uB7F0\uC2A4 \uCEF7", icon: Film }, { id: "requirements", name: "\uC6D0\uBB38 \uC694\uAD6C\uC0AC\uD56D", icon: CheckCheck }, { id: "production", name: "\uCD2C\uC601 \uC900\uBE44\xB7\uB179\uC74C", icon: Package }, { id: "shots", name: "\uCD2C\uC601 \uCEF7\uB9AC\uC2A4\uD2B8", icon: Clapperboard }, { id: "storyboard", name: "\uCD2C\uC601 \uCF58\uD2F0", icon: Film }, { id: "resources", name: "\uC900\uBE44 \uC694\uC18C", icon: Package }, { id: "review", name: "\uAC80\uC218 & \uD655\uC815", icon: CircleCheck }, { id: "history", name: "\uC800\uC7A5 \uAE30\uB85D", icon: RotateCcwClock }];
 var date5 = (s) => new Date(s).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 var iconSize = 17;
+var CHANGE_SHOT_LABELS = { scene: "씬", description: "화면 설명", purpose: "컷 목적", narration: "대사·내레이션", subtitle: "자막", size: "숏 크기", angle: "앵글", movement: "카메라 움직임", location: "장소", action: "동작", audio: "음향", screenSeconds: "화면 길이", setupMinutes: "세팅 시간", shootMinutes: "촬영 시간", cast: "출연", props: "소품", equipment: "장비", requirementIds: "연결 요구사항", sourceQuote: "원문 근거", priority: "우선순위", conciseScene: "장면 요약", setupId: "촬영 세트", voiceGroup: "녹음 묶음", filmingKind: "촬영 구분", graphicInstructions: "그래픽 지시", adaptationStatus: "제품 대응", adaptationNote: "제품 대응 메모", referenceId: "원본 컷 연결", origin: "작성 출처" };
+var CHANGE_SETTING_LABELS = { kind: "영상 종류", durationSeconds: "영상 길이", aspect: "화면 비율", crewCount: "제작 인원", shootDays: "촬영 일수", dailyHours: "하루 촬영 시간", budgetWon: "예산", locations: "장소", gear: "보유 장비", notes: "추가 조건", timingMode: "길이 기준" };
+function changeShort(v) {
+  const t = Array.isArray(v) ? v.join(", ") : v === null || v === void 0 || v === "" ? "(비어 있음)" : String(v);
+  return t.length > 70 ? t.slice(0, 70) + "…" : t;
+}
+function describeChanges(prev, doc) {
+  const out = [], blank = (v) => v === null || v === void 0 || v === "" || Array.isArray(v) && !v.length, same = (a, b) => blank(a) && blank(b) || JSON.stringify(a) === JSON.stringify(b);
+  const add = (title, detail = "") => out.push({ title, detail });
+  if (!prev) {
+    add("처음 저장된 버전입니다.", `컷 ${doc.plan?.shots.length || 0}개 · 요구사항 ${doc.plan?.requirements.length || 0}건 · 레퍼런스 ${doc.reference ? doc.reference.cuts.length + "컷" : "없음"}`);
+    return out;
+  }
+  if (prev.title !== doc.title) add("제목 변경", `${changeShort(prev.title)} → ${changeShort(doc.title)}`);
+  if (prev.brief !== doc.brief) add("기획안 원문 변경", `${prev.brief.length.toLocaleString("ko-KR")}자 → ${doc.brief.length.toLocaleString("ko-KR")}자`);
+  const keys = [...new Set([...Object.keys(prev.settings || {}), ...Object.keys(doc.settings || {})])].filter((k) => !same(prev.settings?.[k], doc.settings?.[k]));
+  for (const k of keys) add(`제작 조건 · ${CHANGE_SETTING_LABELS[k] || k}`, `${changeShort(prev.settings?.[k])} → ${changeShort(doc.settings?.[k])}`);
+  if ((prev.customInstructions || "") !== (doc.customInstructions || "")) add("AI 추가 지시(이 프로젝트) 변경", changeShort(doc.customInstructions));
+  if (!prev.reference && doc.reference) add("레퍼런스 영상 등록", `${doc.reference.label} · ${doc.reference.cuts.length}컷`);
+  else if (prev.reference && !doc.reference) add("레퍼런스 영상 삭제");
+  else if (prev.reference && doc.reference) {
+    if (prev.reference.label !== doc.reference.label || prev.reference.sourceSha256 !== doc.reference.sourceSha256) add("레퍼런스 영상 교체", `${prev.reference.label} → ${doc.reference.label}`);
+    else if (prev.reference.cuts.length !== doc.reference.cuts.length) add("레퍼런스 컷 경계 변경", `${prev.reference.cuts.length}컷 → ${doc.reference.cuts.length}컷`);
+    if (prev.reference.analyzedAt !== doc.reference.analyzedAt && doc.reference.analyzedAt) add("레퍼런스 화면 분석 실행");
+    else if (!same(prev.reference.cuts.map((c) => [c.description, c.action, c.notes]), doc.reference.cuts.map((c) => [c.description, c.action, c.notes]))) add("레퍼런스 컷 설명 수정");
+  }
+  const pr = prev.plan?.requirements || [], dr = doc.plan?.requirements || [];
+  if (!same(pr, dr)) {
+    const added = dr.filter((r) => !pr.some((x) => x.id === r.id)), removed = pr.filter((r) => !dr.some((x) => x.id === r.id));
+    add("원문 요구사항 변경", `${pr.length}건 → ${dr.length}건` + (added.length ? ` · 추가 ${added.map((r) => r.id).join(", ")}` : "") + (removed.length ? ` · 삭제 ${removed.map((r) => r.id).join(", ")}` : ""));
+  }
+  if (prev.generation?.at !== doc.generation?.at && doc.generation?.at) add("AI 생성 결과 저장", doc.generation.model || "");
+  const ps = prev.plan?.shots || [], ds = doc.plan?.shots || [];
+  const match = (s) => s.referenceId && ps.find((o) => o.referenceId === s.referenceId) || ps.find((o) => o.id === s.id), matched = new Set(ds.map(match).filter(Boolean));
+  const pMap = { get: match };
+  const addedShots = ds.filter((s) => !match(s)), removedShots = ps.filter((o) => !matched.has(o));
+  if (addedShots.length) add("컷 추가", addedShots.map((s) => s.id).join(", "));
+  if (removedShots.length) add("컷 삭제", removedShots.map((s) => s.id).join(", "));
+  for (const s of ds) {
+    const o = pMap.get(s);
+    if (!o) continue;
+    if (o.locked !== s.locked) add(`${s.id} ${s.locked ? "잠금" : "잠금 해제"}`);
+    const fields = Object.keys(CHANGE_SHOT_LABELS).filter((f) => f !== "origin" && !same(o[f], s[f]));
+    if (!fields.length) continue;
+    const main = ["description", "action", "props"].find((f) => fields.includes(f));
+    add(`${s.id} 수정 · ${fields.map((f) => CHANGE_SHOT_LABELS[f]).join(", ")}`, main ? `${CHANGE_SHOT_LABELS[main]}: ${changeShort(o[main])} → ${changeShort(s[main])}` : "");
+  }
+  if (!same(prev.plan?.production, doc.plan?.production)) {
+    const a = prev.plan?.production?.setups.length, b = doc.plan?.production?.setups.length;
+    add("촬영 준비안 변경", a !== b ? `촬영 세트 ${a ?? 0}개 → ${b ?? 0}개` : "세트·소품·녹음 지시 내용 수정");
+  }
+  const pa = (prev.plan?.questions || []).filter((q) => q.answer.trim()).length, da = (doc.plan?.questions || []).filter((q) => q.answer.trim()).length;
+  if (!same(prev.plan?.questions, doc.plan?.questions)) add("질문·답변 변경", `답변 ${pa}건 → ${da}건 · 질문 ${prev.plan?.questions.length || 0}건 → ${doc.plan?.questions.length || 0}건`);
+  const pq = prev.revisionRequests || {}, dq = doc.revisionRequests || {};
+  for (const id of new Set([...Object.keys(pq), ...Object.keys(dq)])) if ((pq[id] || "") !== (dq[id] || "")) add(dq[id] ? `${id} 수정 요청 작성` : `${id} 수정 요청 반영·삭제`, changeShort(dq[id] || pq[id]));
+  if (!same(prev.review, doc.review) || prev.approvedAt !== doc.approvedAt) add(doc.approvedAt ? "검수 확정" : "검수 상태 변경");
+  if (!out.length) add("눈에 보이는 내용 변경은 없습니다.", "저장만 다시 했거나, 내부 기준값만 바뀐 버전입니다.");
+  return out;
+}
+function changesDialog(title, items) {
+  const previous = document.activeElement, back = document.createElement("div"), box = document.createElement("div"), head = document.createElement("h3"), list = document.createElement("ul"), row = document.createElement("div"), ok = document.createElement("button");
+  back.className = "confirm-backdrop";
+  box.className = "confirm-box changes-box";
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-modal", "true");
+  head.textContent = title;
+  for (const item of items) {
+    const li = document.createElement("li"), b = document.createElement("b");
+    b.textContent = item.title;
+    li.append(b);
+    if (item.detail) {
+      const small = document.createElement("small");
+      small.textContent = item.detail;
+      li.append(small);
+    }
+    list.append(li);
+  }
+  row.className = "confirm-actions";
+  ok.className = "primary";
+  ok.textContent = "닫기";
+  row.append(ok);
+  box.append(head, list, row);
+  back.append(box);
+  document.body.append(back);
+  const close = () => {
+    document.removeEventListener("keydown", key, true);
+    back.remove();
+    previous?.focus?.();
+  };
+  const key = (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+    }
+  };
+  document.addEventListener("keydown", key, true);
+  ok.onclick = close;
+  back.addEventListener("mousedown", (e) => {
+    if (e.target === back) close();
+  });
+  ok.focus();
+}
 function confirmDialog(message, okLabel = "\uD655\uC778") {
   return new Promise((resolve) => {
     const previous = document.activeElement, back = document.createElement("div"), box = document.createElement("div"), text = document.createElement("p"), row = document.createElement("div"), cancel = document.createElement("button"), ok = document.createElement("button");
@@ -46727,6 +46829,7 @@ ${text}`;
                 /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("th", { children: "\uC0C1\uD0DC" }),
                 /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("th", { children: "\uC2DC\uAC04" }),
                 /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("th", { children: "\uC791\uC131\uC790" }),
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("th", { children: "\uB0B4\uC6A9" }),
                 /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("th", { children: "\uBCF5\uC6D0" })
               ] }) }),
               /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("tbody", { children: history.map((h) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("tr", { children: [
@@ -46737,6 +46840,11 @@ ${text}`;
                 /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("td", { children: h.status === "approved" ? "\uAC80\uC218 \uD655\uC815" : "\uCD08\uC548" }),
                 /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("td", { children: date5(h.at) }),
                 /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("td", { children: h.author }),
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { disabled, onClick: () => void run("\uBCC0\uACBD \uB0B4\uC6A9\uC744 \uD655\uC778\uD558\uB294 \uC911", async () => {
+                  const older = history[history.indexOf(h) + 1];
+                  const [doc2, prev2] = await Promise.all([api.version(current.id, h.revision), older ? api.version(current.id, older.revision) : null]);
+                  changesDialog(`v${h.revision} \uBCC0\uACBD \uB0B4\uC6A9` + (older ? ` (v${older.revision} \uB300\uBE44)` : ""), describeChanges(prev2, doc2));
+                }), children: "\uB0B4\uC6A9 \uBCF4\uAE30" }) }),
                 /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { disabled, onClick: async () => {
                   if ((await canLeave())) void run("\uC774\uC804 \uBC84\uC804\uC744 \uBD88\uB7EC\uC624\uB294 \uC911", async () => {
                     const d = await api.version(current.id, h.revision);
