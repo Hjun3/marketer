@@ -33246,7 +33246,8 @@ var documentSchema = external_exports.object({
   approvedBy: external_exports.string().max(200),
   approvedAt: external_exports.string().max(60),
   generation: external_exports.object({ model: external_exports.string().max(200), at: external_exports.string().max(60) }).strict(),
-  customInstructions: external_exports.string().max(4e3).default("")
+  customInstructions: external_exports.string().max(4e3).default(""),
+  revisionRequests: external_exports.record(external_exports.string().max(80), external_exports.string().max(1e3)).default({})
 }).strict();
 function newShot(id) {
   return { id, scene: "SC01", description: "", purpose: "", referenceId: "", narration: "", subtitle: "", size: "\uBBF8\uC815", angle: "\uBBF8\uC815", movement: "\uBBF8\uC815", location: "\uBBF8\uC815", action: "", audio: "", screenSeconds: null, setupMinutes: null, shootMinutes: null, cast: [], props: [], equipment: [], requirementIds: [], sourceQuote: "", priority: "\uD544\uC218", locked: false, origin: "\uC0AC\uC6A9\uC790 \uC791\uC131" };
@@ -33432,8 +33433,8 @@ function NotionImport({ api: api2, status, source, disabled, hasBrief, run, onSt
           ] }, i)) }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "muted", children: "\uB808\uD37C\uB7F0\uC2A4\uC640 \uC81C\uC791 \uC644\uB8CC \uC18C\uC7AC\uB97C \uAD6C\uBD84\uD574 \uBCF4\uAD00\uD569\uB2C8\uB2E4. \uB9C1\uD06C\uB97C \uAC00\uC838\uC628 \uAC83\uB9CC\uC73C\uB85C \uC601\uC0C1 \uBD84\uC11D\uC774 \uC644\uB8CC\uB418\uC9C0\uB294 \uC54A\uC2B5\uB2C8\uB2E4." })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { className: "primary", disabled, onClick: () => {
-          if (hasBrief && !window.confirm("\uD604\uC7AC \uC6D0\uBB38\uC744 \uC120\uD0DD\uD55C \uB178\uC158 \uAE30\uD68D\uC548\uC73C\uB85C \uBC14\uAFC0\uAE4C\uC694? \uAE30\uC874 \uCD2C\uC601\uC548\uC740 \uC7AC\uAC80\uD1A0\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4.")) return;
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { className: "primary", disabled, onClick: async () => {
+          if (hasBrief && !await confirmDialog("\uD604\uC7AC \uC6D0\uBB38\uC744 \uC120\uD0DD\uD55C \uB178\uC158 \uAE30\uD68D\uC548\uC73C\uB85C \uBC14\uAFC0\uAE4C\uC694? \uAE30\uC874 \uCD2C\uC601\uC548\uC740 \uC7AC\uAC80\uD1A0\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4.")) return;
           const result = selectNotionVariant(preview, selected);
           onImport(result.brief, result.source);
           setPreview(null);
@@ -44911,7 +44912,7 @@ function ReferencePanel({ api: api2, project, disabled, model, sharing, run, per
       setConnectionNote("\uC800\uC7A5\uB41C \uB808\uD37C\uB7F0\uC2A4\uC640 \uAC19\uC740 \uC6D0\uBCF8 \uD30C\uC77C\uC785\uB2C8\uB2E4. \uCEF7 \uACBD\uACC4\xB7\uD654\uBA74 \uBD84\uC11D\uC744 \uC720\uC9C0\uD558\uACE0 \uC7AC\uC0DD\uC744 \uC5F0\uACB0\uD588\uC2B5\uB2C8\uB2E4.");
       return;
     }
-    if (reference && !window.confirm(reference.sourceSha256 ? "\uC800\uC7A5\uB41C \uB808\uD37C\uB7F0\uC2A4\uC640 \uB2E4\uB978 \uC601\uC0C1\uC785\uB2C8\uB2E4. \uD604\uC7AC \uCEF7 \uACBD\uACC4\xB7\uD654\uBA74 \uBD84\uC11D\uC744 \uC0C8\uB85C \uCD94\uCD9C\uD560\uAE4C\uC694? \uC774\uC804 \uC800\uC7A5\uBCF8\uC740 \uAE30\uB85D\uC5D0 \uB0A8\uC2B5\uB2C8\uB2E4." : "\uC774\uC804 \uBC84\uC804\uC5D0\uB294 \uC6D0\uBCF8 \uD30C\uC77C \uD655\uC778 \uC815\uBCF4\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4. \uD604\uC7AC \uCEF7 \uACBD\uACC4\xB7\uD654\uBA74 \uBD84\uC11D\uC744 \uC0C8\uB85C \uCD94\uCD9C\uD560\uAE4C\uC694? \uC774\uC804 \uC800\uC7A5\uBCF8\uC740 \uAE30\uB85D\uC5D0 \uB0A8\uC2B5\uB2C8\uB2E4.")) return;
+    if (reference && !await confirmDialog(reference.sourceSha256 ? "\uC800\uC7A5\uB41C \uB808\uD37C\uB7F0\uC2A4\uC640 \uB2E4\uB978 \uC601\uC0C1\uC785\uB2C8\uB2E4. \uD604\uC7AC \uCEF7 \uACBD\uACC4\xB7\uD654\uBA74 \uBD84\uC11D\uC744 \uC0C8\uB85C \uCD94\uCD9C\uD560\uAE4C\uC694? \uC774\uC804 \uC800\uC7A5\uBCF8\uC740 \uAE30\uB85D\uC5D0 \uB0A8\uC2B5\uB2C8\uB2E4." : "\uC774\uC804 \uBC84\uC804\uC5D0\uB294 \uC6D0\uBCF8 \uD30C\uC77C \uD655\uC778 \uC815\uBCF4\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4. \uD604\uC7AC \uCEF7 \uACBD\uACC4\xB7\uD654\uBA74 \uBD84\uC11D\uC744 \uC0C8\uB85C \uCD94\uCD9C\uD560\uAE4C\uC694? \uC774\uC804 \uC800\uC7A5\uBCF8\uC740 \uAE30\uB85D\uC5D0 \uB0A8\uC2B5\uB2C8\uB2E4.")) return;
     setConnectionNote("");
     setPlayingCut("");
     player.current?.pause();
@@ -45722,6 +45723,47 @@ var api = window.shotplan;
 var tabs = [{ id: "brief", name: "\uAE30\uD68D\uC548 & \uC81C\uC791 \uC870\uAC74", icon: FileText }, { id: "reference", name: "\uB808\uD37C\uB7F0\uC2A4 \uCEF7", icon: Film }, { id: "requirements", name: "\uC6D0\uBB38 \uC694\uAD6C\uC0AC\uD56D", icon: CheckCheck }, { id: "production", name: "\uCD2C\uC601 \uC900\uBE44\xB7\uB179\uC74C", icon: Package }, { id: "shots", name: "\uCD2C\uC601 \uCEF7\uB9AC\uC2A4\uD2B8", icon: Clapperboard }, { id: "storyboard", name: "\uCD2C\uC601 \uCF58\uD2F0", icon: Film }, { id: "resources", name: "\uC900\uBE44 \uC694\uC18C", icon: Package }, { id: "review", name: "\uAC80\uC218 & \uD655\uC815", icon: CircleCheck }, { id: "history", name: "\uC800\uC7A5 \uAE30\uB85D", icon: RotateCcwClock }];
 var date5 = (s) => new Date(s).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 var iconSize = 17;
+function confirmDialog(message, okLabel = "\uD655\uC778") {
+  return new Promise((resolve) => {
+    const previous = document.activeElement, back = document.createElement("div"), box = document.createElement("div"), text = document.createElement("p"), row = document.createElement("div"), cancel = document.createElement("button"), ok = document.createElement("button");
+    back.className = "confirm-backdrop";
+    box.className = "confirm-box";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    text.textContent = message;
+    row.className = "confirm-actions";
+    cancel.textContent = "\uCDE8\uC18C";
+    ok.className = "primary";
+    ok.textContent = okLabel;
+    row.append(cancel, ok);
+    box.append(text, row);
+    back.append(box);
+    document.body.append(back);
+    const key = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        done(false);
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        (document.activeElement === ok ? cancel : ok).focus();
+      }
+    };
+    const done = (value) => {
+      document.removeEventListener("keydown", key, true);
+      back.remove();
+      previous?.focus?.();
+      resolve(value);
+    };
+    document.addEventListener("keydown", key, true);
+    cancel.onclick = () => done(false);
+    ok.onclick = () => done(true);
+    back.addEventListener("mousedown", (e) => {
+      if (e.target === back) done(false);
+    });
+    ok.focus();
+  });
+}
 function Field({ label, children, hint }) {
   return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("label", { className: "field", children: [
     /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: label }),
@@ -45824,9 +45866,9 @@ function App() {
     setProjects((old) => [p, ...old.filter((x) => x.id !== p.id)]);
     changed(false);
   };
-  const canLeave = () => !dirty || window.confirm("\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uBCC0\uACBD\uC0AC\uD56D\uC774 \uC788\uC2B5\uB2C8\uB2E4. \uB2E4\uB978 \uD654\uBA74\uC744 \uC5F4\uAE4C\uC694?");
-  const open2 = (item) => {
-    if (!canLeave()) return;
+  const canLeave = async () => !dirty || await confirmDialog("\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uBCC0\uACBD\uC0AC\uD56D\uC774 \uC788\uC2B5\uB2C8\uB2E4. \uB2E4\uB978 \uD654\uBA74\uC744 \uC5F4\uAE4C\uC694?");
+  const open2 = async (item) => {
+    if (!(await canLeave())) return;
     if (item.partial) {
       void run("\uD504\uB85C\uC81D\uD2B8\uB97C \uC5EC\uB294 \uC911", async () => {
         const full = await api.open(item.id);
@@ -45863,8 +45905,8 @@ function App() {
     });
     changed(true);
   };
-  const newProject = (sample = false) => {
-    if (!canLeave()) return;
+  const newProject = async (sample = false) => {
+    if (!(await canLeave())) return;
     void run("\uD504\uB85C\uC81D\uD2B8\uB97C \uB9CC\uB4DC\uB294 \uC911", async () => {
       accept(await api.create(sample));
       setTab(sample ? "shots" : "brief");
@@ -45887,8 +45929,8 @@ function App() {
     }
     return current;
   };
-  const login = (id) => {
-    if (!canLeave()) return;
+  const login = async (id) => {
+    if (!(await canLeave())) return;
     void run("\uBE0C\uB77C\uC6B0\uC800\uC5D0\uC11C ChatGPT \uB85C\uADF8\uC778\uC744 \uC644\uB8CC\uD574 \uC8FC\uC138\uC694", async () => {
       const s = await api.login(id);
       setSession(s);
@@ -45898,8 +45940,8 @@ function App() {
       notify(s.sharing ? "\uBCF8\uC778\uC758 ChatGPT \uC694\uAE08\uC81C \uC0AC\uC6A9\uC774 \uC5F0\uACB0\uB418\uC5C8\uC2B5\uB2C8\uB2E4." : "\uB85C\uADF8\uC778\uC740 \uB418\uC5C8\uC9C0\uB9CC \uC694\uAE08\uC81C \uC0AC\uC6A9 \uAD8C\uD55C\uC774 \uC5C6\uC2B5\uB2C8\uB2E4. \uACC4\uC815\uC744 \uB2E4\uC2DC \uC5F0\uACB0\uD574 \uD5C8\uC6A9\uD574 \uC8FC\uC138\uC694.", !s.sharing);
     });
   };
-  const switchAccount = (id) => {
-    if (!canLeave()) return;
+  const switchAccount = async (id) => {
+    if (!(await canLeave())) return;
     void run("\uACC4\uC815\uC744 \uC804\uD658\uD558\uB294 \uC911", async () => {
       await api.selectAccount(id);
       setCurrent(null);
@@ -45907,10 +45949,9 @@ function App() {
       await bootstrap();
     });
   };
-  const generate = (mode, only = null) => {
+  const generate = async (mode, only = null) => {
     if (!current) return;
-    if (only && !window.confirm(`${only.label} \uCEF7\uB9CC \uC0C8 \uC81C\uC548\uC73C\uB85C \uBC14\uAFC9\uB2C8\uB2E4. \uB2E4\uB978 \uCEF7\uC740 \uADF8\uB300\uB85C \uB450\uACE0, \uCD2C\uC601 \uC900\uBE44\uC548\uACFC \uC694\uC57D\uC740 \uC0C8 \uCEF7\uC5D0 \uB9DE\uCDB0 \uB2E4\uC2DC \uC791\uC131\uB429\uB2C8\uB2E4. \uACC4\uC18D\uD560\uAE4C\uC694?`)) return;
-    if (!only && current.doc.plan?.shots.some((s) => !s.locked) && !window.confirm(mode === "analysis" ? "\uB2E4\uC2DC \uBD84\uC11D\uD558\uBA74 \uC7A0\uAE30\uC9C0 \uC54A\uC740 \uAE30\uC874 \uCEF7\uC740 \uC0C8 \uCD08\uC548\uC73C\uB85C \uB300\uCCB4\uB429\uB2C8\uB2E4. \uACC4\uC18D\uD560\uAE4C\uC694?" : "\uC7A0\uAE30\uC9C0 \uC54A\uC740 \uCEF7\uC744 \uC0C8 \uC81C\uC548\uC73C\uB85C \uBC14\uAFC9\uB2C8\uB2E4. \uC800\uC7A5\uB41C \uC774\uC804 \uBC84\uC804\uC740 \uAE30\uB85D\uC5D0\uC11C \uBCF5\uC6D0\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uACC4\uC18D\uD560\uAE4C\uC694?")) return;
+    if (!only && current.doc.plan?.shots.some((s) => !s.locked) && !await confirmDialog(mode === "analysis" ? "\uB2E4\uC2DC \uBD84\uC11D\uD558\uBA74 \uC7A0\uAE30\uC9C0 \uC54A\uC740 \uAE30\uC874 \uCEF7\uC740 \uC0C8 \uCD08\uC548\uC73C\uB85C \uB300\uCCB4\uB429\uB2C8\uB2E4. \uACC4\uC18D\uD560\uAE4C\uC694?" : "\uC7A0\uAE30\uC9C0 \uC54A\uC740 \uCEF7\uC744 \uC0C8 \uC81C\uC548\uC73C\uB85C \uBC14\uAFC9\uB2C8\uB2E4. \uC800\uC7A5\uB41C \uC774\uC804 \uBC84\uC804\uC740 \uAE30\uB85D\uC5D0\uC11C \uBCF5\uC6D0\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uACC4\uC18D\uD560\uAE4C\uC694?")) return;
     void run(only ? `${only.label} \uCEF7\uC744 \uB2E4\uC2DC \uC4F0\uB294 \uC911` : mode === "analysis" ? "\uC6D0\uBB38\uC5D0\uC11C \uC694\uAD6C\uC0AC\uD56D\uC744 \uBD84\uC11D\uD558\uB294 \uC911" : "\uCD2C\uC601\uC548\uC744 \uAD6C\uC131\uD558\uB294 \uC911", async () => {
       let p = current;
       if (dirty) {
@@ -45959,8 +46000,8 @@ ${text}`;
     setImportNote(warning);
     notify("\uBCF8\uBB38\uC744 \uBD88\uB7EC\uC654\uC2B5\uB2C8\uB2E4. \uC6D0\uBCF8\uACFC \uB300\uC870\uD55C \uB4A4 \uBD84\uC11D\uD574 \uC8FC\uC138\uC694.");
   });
-  const importProject = () => {
-    if (!canLeave()) return;
+  const importProject = async () => {
+    if (!(await canLeave())) return;
     void run("\uD504\uB85C\uC81D\uD2B8\uB97C \uAC00\uC838\uC624\uB294 \uC911", async () => {
       const p = await api.importProject();
       if (p) {
@@ -45979,9 +46020,9 @@ ${text}`;
     }
     if (await api.exportProject(p, format)) notify(format === "bundle" ? "Word\xB7\uC900\uBE44\uC548\xB7\uD504\uB85C\uC81D\uD2B8\uB97C ZIP \uD558\uB098\uB85C \uC800\uC7A5\uD588\uC2B5\uB2C8\uB2E4." : "\uD30C\uC77C\uC744 \uC800\uC7A5\uD588\uC2B5\uB2C8\uB2E4.");
   });
-  const continueDraft = () => {
+  const continueDraft = async () => {
     if (!current || !draftStages(current.doc).length) return;
-    if (current.doc.plan?.shots.length && !window.confirm("\uBCC0\uACBD\uB41C \uAE30\uD68D\uC548\uC73C\uB85C \uCD08\uC548\uC744 \uAC31\uC2E0\uD569\uB2C8\uB2E4. \uC7A0\uAE34 \uCEF7\uC740 \uBCF4\uC874\uD558\uACE0, \uC7A0\uAE30\uC9C0 \uC54A\uC740 \uCEF7\uC740 \uC0C8 \uC81C\uC548\uC73C\uB85C \uBC14\uAFC9\uB2C8\uB2E4. \uC800\uC7A5\uB41C \uC774\uC804 \uBC84\uC804\uC740 \uAE30\uB85D\uC5D0 \uB0A8\uC2B5\uB2C8\uB2E4. \uACC4\uC18D\uD560\uAE4C\uC694?")) return;
+    if (current.doc.plan?.shots.length && !await confirmDialog("\uBCC0\uACBD\uB41C \uAE30\uD68D\uC548\uC73C\uB85C \uCD08\uC548\uC744 \uAC31\uC2E0\uD569\uB2C8\uB2E4. \uC7A0\uAE34 \uCEF7\uC740 \uBCF4\uC874\uD558\uACE0, \uC7A0\uAE30\uC9C0 \uC54A\uC740 \uCEF7\uC740 \uC0C8 \uC81C\uC548\uC73C\uB85C \uBC14\uAFC9\uB2C8\uB2E4. \uC800\uC7A5\uB41C \uC774\uC804 \uBC84\uC804\uC740 \uAE30\uB85D\uC5D0 \uB0A8\uC2B5\uB2C8\uB2E4. \uACC4\uC18D\uD560\uAE4C\uC694?")) return;
     void run("\uD544\uC694\uD55C \uBD84\uC11D\uACFC \uC0DD\uC131\uC744 \uC774\uC5B4 \uC9C4\uD589\uD558\uB294 \uC911", async () => {
       const p = await persist();
       try {
@@ -46024,8 +46065,8 @@ ${text}`;
   const buttonGenerationDisabled = disabled || !session?.sharing || !model || !doc?.brief.trim();
   return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "app-shell", children: [
     /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("aside", { className: "sidebar", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { className: "logo", onClick: () => {
-        if (canLeave()) {
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { className: "logo", onClick: async () => {
+        if ((await canLeave())) {
           setCurrent(null);
           setTab("brief");
           changed(false);
@@ -46077,8 +46118,8 @@ ${text}`;
           "AI 맞춤 지시",
           globalInstructions.trim() ? " \xB7 \uC0AC\uC6A9 \uC911" : ""
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { onClick: () => {
-          if (canLeave()) {
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { onClick: async () => {
+          if ((await canLeave())) {
             setCurrent(null);
             setTab("guide");
             changed(false);
@@ -46123,8 +46164,8 @@ ${text}`;
             session?.provider === "gemini" ? "ChatGPT\uB85C \uC804\uD658" : session?.sharing ? "\uB2E4\uC2DC \uC5F0\uACB0" : "Continue with ChatGPT",
             /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(ArrowUpRight, { size: 14 })
           ] }),
-          session?.connected && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { className: "icon-button", title: "\uC774 \uAE30\uAE30 \uC5F0\uACB0 \uD574\uC81C", onClick: () => {
-            if (canLeave()) void run("\uC5F0\uACB0\uC744 \uD574\uC81C\uD558\uB294 \uC911", async () => {
+          session?.connected && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { className: "icon-button", title: "\uC774 \uAE30\uAE30 \uC5F0\uACB0 \uD574\uC81C", onClick: async () => {
+            if ((await canLeave())) void run("\uC5F0\uACB0\uC744 \uD574\uC81C\uD558\uB294 \uC911", async () => {
               await api.disconnect();
               setCurrent(null);
               changed(false);
@@ -46184,8 +46225,8 @@ ${text}`;
             "\uAE30\uD68D\uC548 \uC6D0\uBB38\xB7\uC81C\uD488 \uC790\uB8CC\xB7\uCD94\uCD9C \uB808\uD37C\uB7F0\uC2A4 \uC774\uBBF8\uC9C0\uAC00 Google Gemini\uB85C \uC804\uC1A1\uB418\uACE0, \uBB34\uB8CC \uC11C\uBE44\uC2A4 \uC785\uB825\uC774 Google \uC81C\uD488 \uAC1C\uC120\uC5D0 \uC774\uC6A9\uB420 \uC218 \uC788\uC74C\uC744 \uD655\uC778\uD588\uC73C\uBA70 \uC774 \uC790\uB8CC \uC804\uC1A1\uC744 \uD5C8\uC6A9\uD569\uB2C8\uB2E4."
           ] }),
           /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { onClick: () => void api.openGeminiInfo(), children: "Google \uBB34\uB8CC \uB4F1\uAE09 \uC548\uB0B4" }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { className: "primary", disabled: disabled || !geminiKey || !freeTier || !googleData, onClick: () => {
-            if (!canLeave()) return;
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { className: "primary", disabled: disabled || !geminiKey || !freeTier || !googleData, onClick: async () => {
+            if (!(await canLeave())) return;
             void run("\uBB34\uB8CC AI \uC5F0\uACB0\uC744 \uD655\uC778\uD558\uB294 \uC911", async () => {
               await api.connectGemini(geminiKey, freeTier, googleData);
               setGeminiKey("");
@@ -46538,7 +46579,8 @@ ${text}`;
                     /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("td", { children: s.size }),
                     /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("td", { children: [
                       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "pill", children: s.origin }),
-                      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("small", { children: s.priority })
+                      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("small", { children: s.priority }),
+                      String(doc.revisionRequests?.[s.id] || "").trim() && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("small", { title: doc.revisionRequests[s.id], children: s.locked ? "\uC218\uC815 \uC694\uCCAD (\uC7A0\uAE40)" : "\uC218\uC815 \uC694\uCCAD \uC788\uC74C" })
                     ] }),
                     /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "row-controls", children: [
                       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { className: "icon-button " + (s.locked ? "locked" : ""), title: s.locked ? "\uC7A0\uAE08 \uD574\uC81C" : "\uB2E4\uC2DC \uC0DD\uC131\uD560 \uB54C \uBCF4\uC874", disabled, onClick: () => update((d) => {
@@ -46578,6 +46620,10 @@ ${text}`;
                   "\uCEF7 \uC0AD\uC81C"
                 ] })
               ] }),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Field, { label: "\uC218\uC815 \uC694\uCCAD", hint: selected.locked ? "\uC7A0\uAE34 \uCEF7\uC740 \uB2E4\uC2DC \uC4F0\uC9C0 \uC54A\uC544 \uC694\uCCAD\uC774 \uBC18\uC601\uB418\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4" : "\uB2E4\uC2DC \uC4F8 \uB54C \uC774\uC804 \uB0B4\uC6A9\uC744 \uBC14\uD0D5\uC73C\uB85C \uBC18\uC601\uD558\uACE0, \uC131\uACF5\uD558\uBA74 \uBE44\uC6CC\uC9D1\uB2C8\uB2E4. \uBE44\uC6CC\uB450\uBA74 \uC0C8\uB85C \uC501\uB2C8\uB2E4", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("textarea", { value: doc.revisionRequests?.[selected.id] || "", maxLength: 1e3, placeholder: "\uC608: \uB354 \uBC1D\uC740 \uB290\uB08C\uC73C\uB85C, \uC81C\uD488\uC744 \uC190\uC5D0 \uB4E0 \uBAA8\uC2B5\uC73C\uB85C", disabled, onChange: (e) => update((d) => {
+                d.revisionRequests = { ...d.revisionRequests || {}, [selected.id]: e.target.value };
+                if (!e.target.value.trim()) delete d.revisionRequests[selected.id];
+              }) }) }),
               /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "form-grid three", children: [
                 [["scene", "\uC52C \uBC88\uD638"], ["conciseScene", "Word \uC7A5\uBA74 \uC124\uBA85"], ["setupId", "\uCD2C\uC601 \uC138\uD2B8 \uBC88\uD638"], ["voiceGroup", "\uC5F0\uC18D \uB179\uC74C \uBB36\uC74C"], ["purpose", "\uCEF7\uC758 \uBAA9\uC801"], ["size", "\uC20F \uD06C\uAE30"], ["angle", "\uC575\uAE00"], ["movement", "\uCE74\uBA54\uB77C \uC6C0\uC9C1\uC784"], ["location", "\uC7A5\uC18C"], ["action", "\uCD9C\uC5F0\uC790\xB7\uC81C\uD488 \uB3D9\uC791"], ["narration", "\uB098\uB808\uC774\uC158\xB7\uB300\uC0AC"], ["subtitle", "\uC790\uB9C9"], ["audio", "\uC74C\uD5A5\xB7\uB179\uC74C \uC9C0\uC2DC"], ["sourceQuote", "\uC6D0\uBB38 \uC778\uC6A9 \uADFC\uAC70"]].map(([key, label]) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Field, { label, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { value: selected[key] || "", onChange: (v) => shotUpdate(selected.id, (s) => {
                   s[key] = v;
@@ -46690,8 +46736,8 @@ ${text}`;
                 /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("td", { children: h.status === "approved" ? "\uAC80\uC218 \uD655\uC815" : "\uCD08\uC548" }),
                 /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("td", { children: date5(h.at) }),
                 /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("td", { children: h.author }),
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { disabled, onClick: () => {
-                  if (canLeave()) void run("\uC774\uC804 \uBC84\uC804\uC744 \uBD88\uB7EC\uC624\uB294 \uC911", async () => {
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { disabled, onClick: async () => {
+                  if ((await canLeave())) void run("\uC774\uC804 \uBC84\uC804\uC744 \uBD88\uB7EC\uC624\uB294 \uC911", async () => {
                     const d = await api.version(current.id, h.revision);
                     d.review = { source: false, feasible: false, editing: false };
                     d.approvedAt = "";
