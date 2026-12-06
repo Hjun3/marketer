@@ -45385,7 +45385,7 @@ function ProductionPanel({ doc, disabled, onChange, onExport }) {
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("label", { className: "field", children: [
         /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: "\uCD94\uAC00 \uC5F0\uCD9C \uAE30\uC900" }),
-        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("textarea", { disabled, value: doc.settings.notes, placeholder: "\uC608: \uC6D0\uBCF8 \uC21C\uC11C\uC640 \uC575\uAE00\uC740 \uC720\uC9C0\uD558\uACE0 \uC6B4\uB3D9 \uACF5\uAC04\xB7\uC218\uC601\uC7A5\uC740 \uC2E4\uB0B4 \uC81C\uD488 \uC7A5\uBA74\uC73C\uB85C \uB300\uC751", onChange: (e) => change((d) => {
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("textarea", { disabled, value: doc.settings.notes, placeholder: "예: 원본 순서와 앵글은 유지하고, 원본의 야외 장면은 실내 제품 장면으로 대응", onChange: (e) => change((d) => {
           d.settings.notes = e.target.value;
         }) }),
         /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("small", { children: "\uC6D0\uBB38 \uB300\uC0AC\uB294 \uBCF4\uC874\uD558\uACE0 \uC774 \uC870\uAC74\uC744 \uB2E4\uC74C \uC0DD\uC131\uC5D0 \uBC18\uC601\uD569\uB2C8\uB2E4." })
