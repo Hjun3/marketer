@@ -26364,11 +26364,17 @@ if (single) {
         const p = projectInput(value), { owner, author } = await identity();
         return store.save(owner, author, p.id, p.revision, p.doc, approve === true);
       });
-      handle2("generate", async (value, model, mode) => {
+      handle2("generate", async (value, model, mode, only) => {
         noJob();
         const p = projectInput(value), m = external_exports.string().min(1).max(200).parse(model), stage = external_exports.enum(["analysis", "shots"]).parse(mode), { owner, author } = await identity();
         const current = await store.get(owner, p.id);
         assertSavedProject(current, p);
+        const onlyRef = only == null ? null : external_exports.string().min(1).max(80).parse(only);
+        let genDoc = p.doc;
+        if (onlyRef) {
+          if (stage !== "shots" || !p.doc.reference || !p.doc.plan?.shots.some((s) => s.referenceId === onlyRef)) throw new Error("\uB2E4\uC2DC \uC4F8 \uCEF7\uC744 \uCC3E\uC744 \uC218 \uC5C6\uC2B5\uB2C8\uB2E4.");
+          genDoc = { ...p.doc, plan: { ...p.doc.plan, shots: p.doc.plan.shots.map((s) => ({ ...s, locked: s.referenceId !== onlyRef })) } };
+        }
         const currentJob = new AbortController(), started = performance.now();
         job = currentJob;
         const monitor = monitorGeneration(currentJob, stage, p.doc.reference?.cuts.length || 0, (message2) => {
@@ -26379,7 +26385,12 @@ if (single) {
           const models = await auth.models();
           if (!models.some((x2) => x2.slug === m)) throw new Error("\uC774 \uACC4\uC815\uC5D0\uC11C \uC0AC\uC6A9\uD560 \uC218 \uC788\uB294 \uBAA8\uB378\uC744 \uC120\uD0DD\uD574 \uC8FC\uC138\uC694.");
           if ((await identity()).owner !== owner) throw new Error("\uC0AC\uC6A9 \uACC4\uC815\uC774 \uBCC0\uACBD\uB418\uC5C8\uC2B5\uB2C8\uB2E4.");
-          const doc = await generate(auth, p.doc, m, stage, currentJob.signal, monitor.received);
+          let doc = await generate(auth, genDoc, m, stage, currentJob.signal, monitor.received);
+          if (onlyRef) {
+            const keep = new Set(p.doc.plan.shots.filter((s) => s.locked && s.referenceId !== onlyRef).map((s) => s.referenceId));
+            const oldId = p.doc.plan.shots.find((s) => s.referenceId === onlyRef).id, idFree = !doc.plan.shots.some((s) => s.id === oldId && s.referenceId !== onlyRef);
+            doc = { ...doc, plan: { ...doc.plan, shots: doc.plan.shots.map((s) => ({ ...s, ...s.referenceId === onlyRef && idFree ? { id: oldId } : {}, locked: keep.has(s.referenceId) })) } };
+          }
           monitor.saving();
           if ((await identity()).owner !== owner) throw new Error("\uC0AC\uC6A9 \uACC4\uC815\uC774 \uBCC0\uACBD\uB418\uC5B4 \uC800\uC7A5\uD558\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4.");
           currentJob.signal.throwIfAborted();

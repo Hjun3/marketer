@@ -12993,6 +12993,12 @@ var __iconNode16 = [
   ["path", { d: "M7 11V7a5 5 0 0 1 9.9-1", key: "1mm8w8" }]
 ];
 var LockOpen = createLucideIcon("lock-open", __iconNode16);
+var RefreshCw = createLucideIcon("refresh-cw", [
+  ["path", { d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", key: "rw1" }],
+  ["path", { d: "M21 3v5h-5", key: "rw2" }],
+  ["path", { d: "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", key: "rw3" }],
+  ["path", { d: "M8 16H3v5", key: "rw4" }]
+]);
 
 // node_modules/lucide-react/dist/esm/icons/log-out.mjs
 var __iconNode17 = [
@@ -45901,16 +45907,17 @@ function App() {
       await bootstrap();
     });
   };
-  const generate = (mode) => {
+  const generate = (mode, only = null) => {
     if (!current) return;
-    if (current.doc.plan?.shots.some((s) => !s.locked) && !window.confirm(mode === "analysis" ? "\uB2E4\uC2DC \uBD84\uC11D\uD558\uBA74 \uC7A0\uAE30\uC9C0 \uC54A\uC740 \uAE30\uC874 \uCEF7\uC740 \uC0C8 \uCD08\uC548\uC73C\uB85C \uB300\uCCB4\uB429\uB2C8\uB2E4. \uACC4\uC18D\uD560\uAE4C\uC694?" : "\uC7A0\uAE30\uC9C0 \uC54A\uC740 \uCEF7\uC744 \uC0C8 \uC81C\uC548\uC73C\uB85C \uBC14\uAFC9\uB2C8\uB2E4. \uC800\uC7A5\uB41C \uC774\uC804 \uBC84\uC804\uC740 \uAE30\uB85D\uC5D0\uC11C \uBCF5\uC6D0\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uACC4\uC18D\uD560\uAE4C\uC694?")) return;
-    void run(mode === "analysis" ? "\uC6D0\uBB38\uC5D0\uC11C \uC694\uAD6C\uC0AC\uD56D\uC744 \uBD84\uC11D\uD558\uB294 \uC911" : "\uCD2C\uC601\uC548\uC744 \uAD6C\uC131\uD558\uB294 \uC911", async () => {
+    if (only && !window.confirm(`${only.label} \uCEF7\uB9CC \uC0C8 \uC81C\uC548\uC73C\uB85C \uBC14\uAFC9\uB2C8\uB2E4. \uB2E4\uB978 \uCEF7\uC740 \uADF8\uB300\uB85C \uB450\uACE0, \uCD2C\uC601 \uC900\uBE44\uC548\uACFC \uC694\uC57D\uC740 \uC0C8 \uCEF7\uC5D0 \uB9DE\uCDB0 \uB2E4\uC2DC \uC791\uC131\uB429\uB2C8\uB2E4. \uACC4\uC18D\uD560\uAE4C\uC694?`)) return;
+    if (!only && current.doc.plan?.shots.some((s) => !s.locked) && !window.confirm(mode === "analysis" ? "\uB2E4\uC2DC \uBD84\uC11D\uD558\uBA74 \uC7A0\uAE30\uC9C0 \uC54A\uC740 \uAE30\uC874 \uCEF7\uC740 \uC0C8 \uCD08\uC548\uC73C\uB85C \uB300\uCCB4\uB429\uB2C8\uB2E4. \uACC4\uC18D\uD560\uAE4C\uC694?" : "\uC7A0\uAE30\uC9C0 \uC54A\uC740 \uCEF7\uC744 \uC0C8 \uC81C\uC548\uC73C\uB85C \uBC14\uAFC9\uB2C8\uB2E4. \uC800\uC7A5\uB41C \uC774\uC804 \uBC84\uC804\uC740 \uAE30\uB85D\uC5D0\uC11C \uBCF5\uC6D0\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4. \uACC4\uC18D\uD560\uAE4C\uC694?")) return;
+    void run(only ? `${only.label} \uCEF7\uC744 \uB2E4\uC2DC \uC4F0\uB294 \uC911` : mode === "analysis" ? "\uC6D0\uBB38\uC5D0\uC11C \uC694\uAD6C\uC0AC\uD56D\uC744 \uBD84\uC11D\uD558\uB294 \uC911" : "\uCD2C\uC601\uC548\uC744 \uAD6C\uC131\uD558\uB294 \uC911", async () => {
       let p = current;
       if (dirty) {
         p = await api.save(p);
         accept(p);
       }
-      const result = await api.generate(p, model, mode);
+      const result = await api.generate(p, model, mode, only ? only.ref : null);
       accept(result);
       setTab(mode === "analysis" ? "requirements" : "shots");
       notify("\uCD08\uC548\uC744 \uC800\uC7A5\uD588\uC2B5\uB2C8\uB2E4. \uC6D0\uBB38 \uADFC\uAC70\uC640 \uC81C\uC791 \uC870\uAC74\uC744 \uAC80\uD1A0\uD574 \uC8FC\uC138\uC694.");
@@ -46497,7 +46504,15 @@ ${text}`;
                   /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("h2", { children: "\uCD2C\uC601 \uCEF7\uB9AC\uC2A4\uD2B8" }),
                   /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("p", { children: "\uCEF7\uC744 \uC120\uD0DD\uD574 \uC138\uBD80 \uD56D\uBAA9\uC744 \uD3B8\uC9D1\uD558\uC138\uC694. \uC7A0\uAE34 \uCEF7\uC740 \uB2E4\uC2DC \uC0DD\uC131\uD574\uB3C4 \uC720\uC9C0\uB429\uB2C8\uB2E4. \uB808\uD37C\uB7F0\uC2A4\uC758 \uCEF7 \uC21C\uC11C\xB7\uAD6C\uB3C4\uB97C \uAE30\uC900\uC73C\uB85C \uC81C\uD488\uC5D0 \uB9DE\uB294 \uB3D9\uC791\uACFC \uC900\uBE44\uBB3C\uC744 \uC815\uB9AC\uD569\uB2C8\uB2E4." })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { onClick: () => generate("shots"), disabled: buttonGenerationDisabled || !doc.plan?.requirements.length || stale(doc), children: "\uCD2C\uC601\uC548 \uB2E4\uC2DC \uC0DD\uC131" })
+                /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { style: { display: "flex", gap: 8 }, children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { disabled: disabled || !shots.length || shots.every((s) => s.locked), onClick: () => update((d) => {
+                    d.plan.shots.forEach((s) => s.locked = true);
+                  }), children: "\uC804\uCCB4 \uC7A0\uAE08" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { disabled: disabled || !shots.some((s) => s.locked), onClick: () => update((d) => {
+                    d.plan.shots.forEach((s) => s.locked = false);
+                  }), children: "\uC804\uCCB4 \uD574\uC81C" }),
+                  /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { onClick: () => generate("shots"), disabled: buttonGenerationDisabled || !doc.plan?.requirements.length || stale(doc), children: "\uCD2C\uC601\uC548 \uB2E4\uC2DC \uC0DD\uC131" })
+                ] })
               ] }),
               /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "table-wrap", children: [
                 /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("table", { className: "shot-table", children: [
@@ -46529,6 +46544,10 @@ ${text}`;
                       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { className: "icon-button " + (s.locked ? "locked" : ""), title: s.locked ? "\uC7A0\uAE08 \uD574\uC81C" : "\uB2E4\uC2DC \uC0DD\uC131\uD560 \uB54C \uBCF4\uC874", disabled, onClick: () => update((d) => {
                         d.plan.shots[i].locked = !s.locked;
                       }), children: s.locked ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(LockKeyhole, { size: 16 }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(LockOpen, { size: 16 }) }),
+                      doc.reference && s.referenceId && /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { className: "icon-button", title: "\uC774 \uCEF7\uB9CC \uB2E4\uC2DC \uC4F0\uAE30", disabled: buttonGenerationDisabled || !doc.plan?.requirements.length || stale(doc), onClick: (e) => {
+                        e.stopPropagation();
+                        generate("shots", { ref: s.referenceId, label: s.id });
+                      }, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(RefreshCw, { size: 15 }) }),
                       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { className: "icon-button", title: "\uC704\uB85C", disabled: disabled || !!doc.reference || i === 0, onClick: () => update((d) => {
                         [d.plan.shots[i - 1], d.plan.shots[i]] = [d.plan.shots[i], d.plan.shots[i - 1]];
                       }), children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(ChevronUp, { size: 15 }) }),
