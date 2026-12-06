@@ -46032,8 +46032,9 @@ function App() {
   };
   const save = async () => run("\uC800\uC7A5 \uC911", async () => {
     if (current) {
-      accept(await api.save(current));
-      notify("\uC0C8 \uBC84\uC804\uC73C\uB85C \uC800\uC7A5\uD588\uC2B5\uB2C8\uB2E4.");
+      const before = current.revision, saved = await api.save(current);
+      accept(saved);
+      notify(saved.revision === before ? "\uBC14\uB010 \uB0B4\uC6A9\uC774 \uC5C6\uC5B4 \uC0C8 \uBC84\uC804\uC744 \uB9CC\uB4E4\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4." : "\uC0C8 \uBC84\uC804\uC73C\uB85C \uC800\uC7A5\uD588\uC2B5\uB2C8\uB2E4.");
     }
   });
   const persist = async () => {

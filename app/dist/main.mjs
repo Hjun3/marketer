@@ -24179,6 +24179,10 @@ var ProjectStore = class {
         doc.approvedBy = author;
         doc.approvedAt = (/* @__PURE__ */ new Date()).toISOString();
       }
+      if (!approve && last.status !== "approved") {
+        const lastDoc = documentSchema.parse(await this.hydrate(owner, id, last.doc));
+        if (JSON.stringify(lastDoc) === JSON.stringify(doc)) return this.view(owner, p);
+      }
       p.versions.push({ revision: revision + 1, doc, status: approve ? "approved" : "draft", at: (/* @__PURE__ */ new Date()).toISOString(), author });
       if (p.versions.length > 100) p.versions = p.versions.slice(-100);
       await this.write(owner, p);
