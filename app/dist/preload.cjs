@@ -36,6 +36,7 @@ var bridge = {
   continueDraft: (p, model) => call("continue-draft", p, model),
   cancel: () => call("cancel"),
   open: (id) => call("open", id),
+  setInstructions: (text) => call("instructions-set", text),
   history: (id) => call("history", id),
   version: (id, r) => call("version", id, r),
   importBrief: () => call("import-brief"),

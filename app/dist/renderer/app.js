@@ -33239,7 +33239,8 @@ var documentSchema = external_exports.object({
   review: external_exports.object({ source: external_exports.boolean(), feasible: external_exports.boolean(), editing: external_exports.boolean() }).strict(),
   approvedBy: external_exports.string().max(200),
   approvedAt: external_exports.string().max(60),
-  generation: external_exports.object({ model: external_exports.string().max(200), at: external_exports.string().max(60) }).strict()
+  generation: external_exports.object({ model: external_exports.string().max(200), at: external_exports.string().max(60) }).strict(),
+  customInstructions: external_exports.string().max(4e3).default("")
 }).strict();
 function newShot(id) {
   return { id, scene: "SC01", description: "", purpose: "", referenceId: "", narration: "", subtitle: "", size: "\uBBF8\uC815", angle: "\uBBF8\uC815", movement: "\uBBF8\uC815", location: "\uBBF8\uC815", action: "", audio: "", screenSeconds: null, setupMinutes: null, shootMinutes: null, cast: [], props: [], equipment: [], requirementIds: [], sourceQuote: "", priority: "\uD544\uC218", locked: false, origin: "\uC0AC\uC6A9\uC790 \uC791\uC131" };
@@ -45729,6 +45730,7 @@ function NumberInput({ value, onChange, disabled = false }) {
   return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("input", { type: "number", min: "0", step: "any", value: value ?? "", placeholder: "\uBBF8\uC815", disabled, onChange: (e) => onChange(e.target.value === "" ? null : Number(e.target.value)) });
 }
 function App() {
+  const [instructionsOpen, setInstructionsOpen] = (0, import_react8.useState)(false), [globalInstructions, setGlobalInstructions] = (0, import_react8.useState)(""), [instructionsDraft, setInstructionsDraft] = (0, import_react8.useState)("");
   const [geminiOpen, setGeminiOpen] = (0, import_react8.useState)(false), [geminiKey, setGeminiKey] = (0, import_react8.useState)(""), [freeTier, setFreeTier] = (0, import_react8.useState)(false), [googleData, setGoogleData] = (0, import_react8.useState)(false);
   const openGemini = () => {
     setGeminiKey("");
@@ -45772,6 +45774,7 @@ function App() {
     setSession(b.session);
     setNotion(b.notion);
     setDataDirectory(b.dataDirectory || "");
+    setGlobalInstructions(b.instructions || "");
     setProjects(b.projects);
     const lastItem = b.projects.find((p) => p.id === localStorage.getItem("shotplan-last-project"));
     const last = lastItem ? await api.open(lastItem.id).catch(() => null) : null;
@@ -46059,6 +46062,15 @@ ${text}`;
           "\uD504\uB85C\uC81D\uD2B8 \uAC00\uC838\uC624\uAE30"
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { onClick: () => {
+          setInstructionsDraft(globalInstructions);
+          setInstructionsOpen(true);
+          window.scrollTo({ top: 0, behavior: "instant" });
+        }, disabled, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Settings2, { size: 16 }),
+          "AI 맞춤 지시",
+          globalInstructions.trim() ? " \xB7 \uC0AC\uC6A9 \uC911" : ""
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { onClick: () => {
           if (canLeave()) {
             setCurrent(null);
             setTab("guide");
@@ -46121,6 +46133,21 @@ ${text}`;
           else if (action === "connection") openGemini();
           else if (current) setTab(action === "reference" ? "reference" : action === "review" ? "review" : "brief");
         } }),
+        instructionsOpen && /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("section", { className: "panel", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "section-title", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("h2", { children: "AI 맞춤 지시 · 모든 프로젝트" }),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("p", { children: "여기 적은 내용은 이 PC에서 만드는 모든 프로젝트의 AI 요청에 지시문으로 함께 보냅니다. 프로젝트마다 다른 지시는 각 프로젝트의 ‘기획안 & 제작 조건’ 화면에 적으세요." })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { onClick: () => setInstructionsOpen(false), disabled, children: "\uB2EB\uAE30" })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Field, { label: "공통 지시 (" + instructionsDraft.length.toLocaleString("ko-KR") + " / 4,000자)", hint: "예: 장면 설명은 짧고 명확하게. 제품은 항상 첫 컷과 마지막 컷에 정면으로 보이게. 출력 형식·원문 대사 보존 규칙과 충돌하는 지시는 따르지 않습니다.", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { value: instructionsDraft, onChange: setInstructionsDraft, multi: true, disabled }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("div", { className: "actions", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { className: "primary", disabled: disabled || instructionsDraft.length > 4e3 || instructionsDraft === globalInstructions, onClick: () => void run("AI 맞춤 지시를 저장하는 중", async () => {
+            setGlobalInstructions(await api.setInstructions(instructionsDraft));
+            setInstructionsOpen(false);
+            notify(instructionsDraft.trim() ? "AI 맞춤 지시를 저장했습니다. 다음 AI 요청부터 적용됩니다." : "AI 맞춤 지시를 비웠습니다.");
+          }), children: "\uC800\uC7A5" }) })
+        ] }),
         geminiOpen && /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("section", { className: "panel", children: [
           /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { className: "section-title", children: [
             /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { children: [
@@ -46343,7 +46370,10 @@ ${text}`;
               }, true), multi: true, disabled }) }),
               /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Field, { label: "\uCD94\uAC00 \uC870\uAC74", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { value: doc.settings.notes, onChange: (v) => update((d) => {
                 d.settings.notes = v;
-              }, true), multi: true, disabled }) })
+              }, true), multi: true, disabled }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Field, { label: "AI 추가 지시 · 이 프로젝트 (" + (doc.customInstructions || "").length.toLocaleString("ko-KR") + " / 4,000자)", hint: "이 프로젝트의 AI 요청에만 지시문으로 보냅니다. 위의 ‘추가 조건’은 참고 자료로 전달되고, 이 칸은 AI가 따라야 할 지시로 전달됩니다. 출력 형식·원문 대사 보존 규칙과 충돌하는 지시는 따르지 않습니다.", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Text, { value: doc.customInstructions || "", onChange: (v) => update((d) => {
+                d.customInstructions = v;
+              }), multi: true, disabled, placeholder: "예: 20대 직장인 톤으로. 제품 클로즈업 컷을 강조." }) })
             ] }),
             /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("section", { className: "generation-bar", children: [
               /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("div", { children: [
