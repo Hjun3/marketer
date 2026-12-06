@@ -24482,6 +24482,7 @@ async function generate(auth, doc, model, mode, signal, onProgress = () => {
     }
     const invalidPlan = productionChecks(updated).find((i2) => i2.level === "error" && /촬영 세트|세트 번호|촬영 준비 계획/.test(i2.title));
     if (invalidPlan) throw new Error(invalidPlan.title + " \u2014 " + invalidPlan.detail + " \uAE30\uC874 \uC800\uC7A5\uBCF8\uC740 \uC720\uC9C0\uD588\uC2B5\uB2C8\uB2E4.");
+    onProgress.stage?.("\uC900\uBE44\uC548 \uC810\uAC80 \uC911");
     updated = await repairPreparation(auth, updated, model, signal, (count) => onProgress(responseText.length + count));
     const missing = productionChecks(updated).find((i2) => i2.level === "error" && /촬영 세트|준비 요소|세트 번호|촬영 준비 계획/.test(i2.title));
     if (missing) throw new Error(missing.title + " \u2014 " + missing.detail + " \uAE30\uC874 \uC800\uC7A5\uBCF8\uC740 \uC720\uC9C0\uD588\uC2B5\uB2C8\uB2E4.");
@@ -26120,21 +26121,26 @@ var GenerationTimeout = class extends Error {
 var scheduler = { now: () => performance.now(), every: (fn, ms) => setInterval(fn, ms), after: (fn, ms) => setTimeout(fn, ms), clearEvery: (h) => clearInterval(h), clearAfter: (h) => clearTimeout(h) };
 function monitorGeneration(controller, mode, cutCount, emit, clock = scheduler) {
   const start = clock.now();
-  let characters = 0, saving = false, disposed = false;
+  let characters = 0, saving = false, disposed = false, phase = "";
   const report = () => {
     if (disposed || controller.signal.aborted) return;
     const seconds = Math.max(0, Math.floor((clock.now() - start) / 1e3)), elapsed = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-    const subject = mode === "shots" ? `\uCD2C\uC601\uC548${cutCount ? ` ${cutCount}\uCEF7` : ""}` : mode === "reference" ? `\uB808\uD37C\uB7F0\uC2A4 ${cutCount}\uCEF7` : "\uC6D0\uBB38 \uC694\uAD6C\uC0AC\uD56D";
-    emit(`${subject} \xB7 ${saving ? "\uACB0\uACFC \uAC80\uC99D\xB7\uC800\uC7A5 \uC911" : characters ? `\uC751\uB2F5 \uBC1B\uB294 \uC911 ${characters.toLocaleString("ko-KR")}\uC790` : "AI\uAC00 \uB0B4\uC6A9\uC744 \uAD6C\uC131\uD558\uB294 \uC911"} \xB7 \uACBD\uACFC ${elapsed}`);
+    const subject = typeof cutCount === "string" ? cutCount : mode === "shots" ? `\uCD2C\uC601\uC548${cutCount ? ` ${cutCount}\uCEF7` : ""}` : mode === "reference" ? `\uB808\uD37C\uB7F0\uC2A4 ${cutCount}\uCEF7` : "\uC6D0\uBB38 \uC694\uAD6C\uC0AC\uD56D";
+    emit(`${subject} \xB7 ${saving ? "\uACB0\uACFC \uAC80\uC99D\xB7\uC800\uC7A5 \uC911" : phase ? phase : characters ? "\uC751\uB2F5 \uBC1B\uB294 \uC911" : "AI\uAC00 \uB0B4\uC6A9\uC744 \uAD6C\uC131\uD558\uB294 \uC911"} \xB7 \uACBD\uACFC ${elapsed}`);
   };
   report();
   const interval = clock.every(report, 1e3), deadline = clock.after(() => {
     if (!disposed) controller.abort(new GenerationTimeout(mode));
   }, GENERATION_TIMEOUT_MS[mode]);
+  const received = (count) => {
+    characters = Math.max(characters, count);
+  };
+  received.stage = (name) => {
+    phase = name;
+    report();
+  };
   return {
-    received: (count) => {
-      characters = Math.max(characters, count);
-    },
+    received,
     saving: () => {
       saving = true;
       report();
@@ -26394,7 +26400,9 @@ if (single) {
         }
         const currentJob = new AbortController(), started = performance.now();
         job = currentJob;
-        const monitor = monitorGeneration(currentJob, stage, p.doc.reference?.cuts.length || 0, (message2) => {
+        const allShots = p.doc.plan?.shots || [], openCount = allShots.filter((s) => !s.locked).length;
+        const subject = stage !== "shots" ? p.doc.reference?.cuts.length || 0 : onlyRef ? `${allShots.find((s) => s.referenceId === onlyRef).id} \uCEF7 \uB2E4\uC2DC \uC4F0\uAE30` : p.doc.reference && allShots.length ? `\uCD2C\uC601\uC548 ${openCount}\uCEF7 \uB2E4\uC2DC \uC4F0\uAE30` : p.doc.reference ? `\uCD2C\uC601\uC548 ${p.doc.reference.cuts.length}\uCEF7 \uC791\uC131` : "\uCD2C\uC601\uC548 \uC791\uC131";
+        const monitor = monitorGeneration(currentJob, stage, subject, (message2) => {
           if (window && !window.isDestroyed()) window.webContents.send("job-progress", message2);
         });
         trace(`generation-start mode=${stage} referenceCuts=${p.doc.reference?.cuts.length || 0}`);
