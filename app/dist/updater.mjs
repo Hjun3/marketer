@@ -107,7 +107,7 @@ export async function installUpdate(m, updatesDir) {
     await writeFile(join(temp, "latest.json.sig"), m.signature);
     await writeFile(join(temp, m.file), bytes);
     if (!await verifyInstalled(temp, m.version)) throw new Error("설치한 업데이트를 검사하지 못했습니다.");
-    await rm(target, { recursive: true, force: true });
+    await rm(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     await rename(temp, target);
   } catch (error) {
     await rm(temp, { recursive: true, force: true }).catch(() => {});

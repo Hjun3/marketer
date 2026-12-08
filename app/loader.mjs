@@ -35,29 +35,47 @@ const writeJson = (p, v) => {
   } catch {
   }
 };
+const log = (line) => {
+  try {
+    mkdirSync(join(dataDir, "logs"), { recursive: true });
+    appendFileSync(join(dataDir, "logs", "update.log"), `${new Date().toISOString()} ${line}\n`);
+  } catch {
+  }
+};
 const markBad = (current, version) => writeJson(join(updates, "current.json"), { ...current, bad: [...new Set([...(current.bad || []), version])] });
 
-let version = bundled, target = "";
-const current = process.env.SHOTPLAN_NO_UPDATE ? null : readJson(join(updates, "current.json"));
-if (current && /^\d+\.\d+\.\d+$/.test(current.version) && cmp(current.version, bundled) > 0 && !(current.bad || []).includes(current.version)) {
-  const boot = readJson(join(updates, "boot.json")) || {}, fails = boot.version === current.version && boot.ok === false ? (boot.fails || 0) + 1 : 0;
-  // 함께 들어 있는 코드(바꿀 수 없는 쪽)의 공개키로, 설치된 업데이트가 서명된 원본 그대로인지 매번 확인한다.
-  const { verifyInstalled } = await import(pathToFileURL(join(here, "dist", "updater.mjs")).href);
-  const intact = await verifyInstalled(join(updates, current.version), current.version);
-  if (!intact) {
-    try {
-      mkdirSync(join(dataDir, "logs"), { recursive: true });
-      appendFileSync(join(dataDir, "logs", "update.log"), `${new Date().toISOString()} ${current.version} 업데이트 파일 검사 실패 - 함께 들어 있는 버전으로 실행\n`);
-    } catch {
+let version = bundled, target = "", current = null;
+// 이 단계에서 무엇이 실패하든(파일 잠김 등) 앱은 함께 들어 있는 버전으로 반드시 켜져야 한다.
+try {
+  current = process.env.SHOTPLAN_NO_UPDATE ? null : readJson(join(updates, "current.json"));
+  if (current && /^\d+\.\d+\.\d+$/.test(current.version) && cmp(current.version, bundled) > 0 && !(current.bad || []).includes(current.version)) {
+    const boot = readJson(join(updates, "boot.json")) || {}, fails = boot.version === current.version && boot.ok === false ? (boot.fails || 0) + 1 : 0;
+    // 함께 들어 있는 코드(바꿀 수 없는 쪽)의 공개키로, 설치된 업데이트가 서명된 원본 그대로인지 매번 확인한다.
+    const { verifyInstalled } = await import(pathToFileURL(join(here, "dist", "updater.mjs")).href);
+    const intact = await verifyInstalled(join(updates, current.version), current.version);
+    if (!intact) {
+      log(`${current.version} 업데이트 파일 검사 실패 - 함께 들어 있는 버전으로 실행`);
+      // 먼저 "설치됨" 표시부터 지워 다음 실행에도 쓰이지 않게 하고, 폴더는 지울 수 있으면 지운다(다음 설치 때 다시 정리됨).
+      try {
+        rmSync(join(updates, "current.json"), { force: true });
+      } catch {
+      }
+      try {
+        rmSync(join(updates, current.version), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      } catch (error) {
+        log(`${current.version} 폴더를 지우지 못함: ${error?.code || error}`);
+      }
+    } else if (fails >= 2) markBad(current, current.version);
+    else {
+      version = current.version;
+      target = join(updates, current.version, "dist", "main.mjs");
+      writeJson(join(updates, "boot.json"), { version, ok: false, fails });
     }
-    rmSync(join(updates, current.version), { recursive: true, force: true });
-    rmSync(join(updates, "current.json"), { force: true });
-  } else if (fails >= 2) markBad(current, current.version);
-  else {
-    version = current.version;
-    target = join(updates, current.version, "dist", "main.mjs");
-    writeJson(join(updates, "boot.json"), { version, ok: false, fails });
   }
+} catch (error) {
+  log(`업데이트 확인 중 오류 - 함께 들어 있는 버전으로 실행: ${error?.message || error}`);
+  version = bundled;
+  target = "";
 }
 globalThis.__shotplanBoot = { version, bundled, updated: !!target, markOk: () => target && writeJson(join(updates, "boot.json"), { version, ok: true, fails: 0 }) };
 try {
