@@ -1,0 +1,52 @@
+// 시작점: 앱 데이터 폴더에 설치된 업데이트가 함께 들어 있는 버전보다 새것이면 그것을, 아니면 함께 들어 있는 코드를 실행한다.
+// 업데이트 버전이 두 번 연속 화면을 띄우지 못하면 그 버전을 제외하고 함께 들어 있는 코드로 돌아간다.
+import { app } from "electron";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { pathToFileURL, fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const bundled = JSON.parse(readFileSync(join(here, "package.json"), "utf8")).version;
+const dataDir = process.env.SHOTPLAN_DATA_DIR || join(app.getPath("appData"), "Shotplan Personal");
+const updates = join(dataDir, "updates");
+const cmp = (a, b) => {
+  const pa = String(a).split(".").map((n) => parseInt(n, 10) || 0), pb = String(b).split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0) ? 1 : -1;
+  return 0;
+};
+const readJson = (p) => {
+  try {
+    return JSON.parse(readFileSync(p, "utf8"));
+  } catch {
+    return null;
+  }
+};
+const writeJson = (p, v) => {
+  try {
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(p, JSON.stringify(v));
+  } catch {
+  }
+};
+const markBad = (current, version) => writeJson(join(updates, "current.json"), { ...current, bad: [...new Set([...(current.bad || []), version])] });
+
+let version = bundled, target = "";
+const current = process.env.SHOTPLAN_NO_UPDATE ? null : readJson(join(updates, "current.json"));
+if (current && /^\d+\.\d+\.\d+$/.test(current.version) && cmp(current.version, bundled) > 0 && !(current.bad || []).includes(current.version)) {
+  const boot = readJson(join(updates, "boot.json")) || {}, fails = boot.version === current.version && boot.ok === false ? (boot.fails || 0) + 1 : 0;
+  if (fails >= 2) markBad(current, current.version);
+  else {
+    version = current.version;
+    target = join(updates, current.version, "dist", "main.mjs");
+    writeJson(join(updates, "boot.json"), { version, ok: false, fails });
+  }
+}
+globalThis.__shotplanBoot = { version, bundled, updated: !!target, markOk: () => target && writeJson(join(updates, "boot.json"), { version, ok: true, fails: 0 }) };
+try {
+  await import(pathToFileURL(target || join(here, "dist", "main.mjs")).href);
+} catch (error) {
+  if (!target) throw error;
+  markBad(current, version);
+  app.relaunch();
+  app.exit(0);
+}

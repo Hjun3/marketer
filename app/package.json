@@ -2,7 +2,7 @@
   "name": "shotplan-personal",
   "productName": "Shotplan",
   "version": "0.7.0",
-  "main": "dist/main.mjs",
+  "main": "loader.mjs",
   "type": "module",
   "private": true
 }

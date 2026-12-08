@@ -1622,6 +1622,7 @@ import { join as join5, resolve, sep, basename, extname as extname2 } from "node
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { readFile as readFile5, writeFile, stat } from "node:fs/promises";
 import { mkdirSync, writeFileSync, appendFileSync } from "node:fs";
+import { checkUpdate, installUpdate, updateEnabled } from "./updater.mjs";
 
 // node_modules/zod/v4/classic/external.js
 var external_exports = {};
@@ -26243,6 +26244,8 @@ for (const name of ["session", "logs", "crashes"]) mkdirSync(join5(dataDir, name
 // 피드백을 받을 구글 폼. action은 폼의 formResponse 주소, entries는 질문별 entry 번호(예: "entry.123456").
 var FEEDBACK_FORM = { action: "", entries: { kind: "", text: "", version: "", context: "", contact: "" } };
 var FEEDBACK_KINDS = ["오류", "불편한 점", "기능 제안", "기타"];
+// 실제로 실행 중인 버전(업데이트로 받은 버전이면 그 버전).
+var appVersion = () => globalThis.__shotplanBoot?.version || app.getVersion();
 async function sendFeedback(input2) {
   const v = external_exports.object({ kind: external_exports.enum(FEEDBACK_KINDS), text: external_exports.string().trim().min(1).max(4e3), contact: external_exports.string().trim().max(200), context: external_exports.string().max(3e3) }).strict().parse(input2);
   const f = FEEDBACK_FORM;
@@ -26250,7 +26253,7 @@ async function sendFeedback(input2) {
   const body = new URLSearchParams();
   body.set(f.entries.kind, v.kind);
   body.set(f.entries.text, v.text);
-  body.set(f.entries.version, `${app.getVersion()} · ${process.platform}`);
+  body.set(f.entries.version, `${appVersion()} · ${process.platform}`);
   body.set(f.entries.context, v.context);
   body.set(f.entries.contact, v.contact);
   const r = await fetch(f.action, { method: "POST", body, redirect: "manual", signal: AbortSignal.timeout(15e3) });
@@ -26351,7 +26354,7 @@ if (single) {
       const noJob = () => {
         if (job || notionBusy || authBusy) throw new Error("\uC9C4\uD589 \uC911\uC778 \uC791\uC5C5\uC744 \uBA3C\uC800 \uC644\uB8CC\uD558\uAC70\uB098 \uC911\uC9C0\uD574 \uC8FC\uC138\uC694.");
       };
-      handle2("bootstrap", async () => ({ session: await auth.session(), notion: await notion.status((await identity()).owner), projects: await store.list((await identity()).owner), version: TEMPLATE_VERSION, rules: RULES, dataDirectory: dataDir, instructions: userInstructionState.global }));
+      handle2("bootstrap", async () => ({ session: await auth.session(), notion: await notion.status((await identity()).owner), projects: await store.list((await identity()).owner), version: TEMPLATE_VERSION, rules: RULES, dataDirectory: dataDir, instructions: userInstructionState.global, appVersion: appVersion(), updates: updateEnabled() }));
       handle2("gemini-setup", () => shell.openExternal("https://aistudio.google.com/apikey"));
       handle2("gemini-info", () => shell.openExternal("https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite"));
       handle2("gemini-connect", async (value) => {
@@ -26567,6 +26570,34 @@ if (single) {
       handle2("usage", async () => shell.openExternal((await auth.session()).provider === "gemini" ? "https://aistudio.google.com/usage" : "https://chatgpt.com/#settings/Usage"));
       handle2("close", () => window?.close());
       handle2("feedback-send", (value) => sendFeedback(value));
+      let pendingUpdate = null, updateBusy = false;
+      handle2("update-check", async () => {
+        try {
+          pendingUpdate = await checkUpdate(appVersion(), join5(dataDir, "updates"));
+        } catch (error62) {
+          trace("update-check failed " + (error62?.message || error62));
+          pendingUpdate = null;
+        }
+        return pendingUpdate && { version: pendingUpdate.version, notes: pendingUpdate.notes, blocked: pendingUpdate.blocked };
+      });
+      handle2("update-install", async () => {
+        noJob();
+        if (!pendingUpdate) throw new Error("\uC124\uCE58\uD560 \uC5C5\uB370\uC774\uD2B8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4.");
+        if (updateBusy) throw new Error("\uC5C5\uB370\uC774\uD2B8\uB97C \uC774\uBBF8 \uC124\uCE58\uD558\uB294 \uC911\uC785\uB2C8\uB2E4.");
+        updateBusy = true;
+        try {
+          return await installUpdate(pendingUpdate, join5(dataDir, "updates"));
+        } finally {
+          updateBusy = false;
+        }
+      });
+      handle2("app-restart", () => {
+        noJob();
+        allowClose = true;
+        app.relaunch();
+        setImmediate(() => app.exit(0));
+        return true;
+      });
       handle2("close-confirmed", () => {
         if (job) return false;
         allowClose = true;
@@ -26631,6 +26662,7 @@ if (single) {
       trace("window-created");
       await window.loadURL(appUrl);
       trace("window-loaded");
+      globalThis.__shotplanBoot?.markOk?.();
       app.on("second-instance", () => {
         window?.show();
         window?.focus();

@@ -45952,6 +45952,8 @@ function App() {
     setGeminiOpen(true);
   };
   const [dataDirectory, setDataDirectory] = (0, import_react8.useState)("");
+  const [appVersion, setAppVersion] = (0, import_react8.useState)("");
+  const [appUpdate, setAppUpdate] = (0, import_react8.useState)(null);
   const [notion, setNotion] = (0, import_react8.useState)({ connected: false, workspace: "", user: "" });
   const [session, setSession] = (0, import_react8.useState)(null), [projects, setProjects] = (0, import_react8.useState)([]), [current, setCurrent] = (0, import_react8.useState)(null), [tab, setTab] = (0, import_react8.useState)("brief"), [dirty, setDirty] = (0, import_react8.useState)(false), [busy, setBusy] = (0, import_react8.useState)(""), [toast, setToast] = (0, import_react8.useState)(null), [models, setModels] = (0, import_react8.useState)([]), [model, setModel] = (0, import_react8.useState)(""), [selectedShot, setSelectedShot] = (0, import_react8.useState)(""), [history, setHistory] = (0, import_react8.useState)([]), [importNote, setImportNote] = (0, import_react8.useState)("");
   const notify = (text, error62 = false) => setToast({ text, error: error62 });
@@ -45988,6 +45990,8 @@ function App() {
     setNotion(b.notion);
     setDataDirectory(b.dataDirectory || "");
     setGlobalInstructions(b.instructions || "");
+    setAppVersion(b.appVersion || "");
+    if (b.updates) setTimeout(() => api.checkUpdate().then((u) => u && setAppUpdate({ ...u, phase: "ready" })).catch(() => {}), 4e3);
     setProjects(b.projects);
     const lastItem = b.projects.find((p) => p.id === localStorage.getItem("shotplan-last-project"));
     const last = lastItem ? await api.open(lastItem.id).catch(() => null) : null;
@@ -46043,6 +46047,29 @@ function App() {
     setCurrent(p);
     setProjects((old) => [p, ...old.filter((x) => x.id !== p.id)]);
     changed(false);
+  };
+  const restartForUpdate = async () => {
+    if (dirty && !await confirmDialog("저장하지 않은 변경사항이 있습니다. 저장하지 않고 다시 시작할까요?", "다시 시작", "취소")) return;
+    try {
+      await api.restartApp();
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "다시 시작하지 못했습니다.", true);
+    }
+  };
+  const startUpdate = async () => {
+    if (!appUpdate || appUpdate.phase === "installing") return;
+    if (appUpdate.phase === "installed") return void restartForUpdate();
+    if (appUpdate.blocked) return void notify(`새 버전 ${appUpdate.version}은 앱 안에서 바로 업데이트할 수 없습니다.\n배포한 사람에게 전체 설치 파일을 받아 주세요.`, true);
+    if (!await confirmDialog(`새 버전(${appUpdate.version})을 설치할까요?` + (appUpdate.notes ? `\n\n바뀐 점\n${appUpdate.notes}` : "") + "\n\n프로젝트와 키는 그대로 유지됩니다.", "업데이트", "나중에")) return;
+    setAppUpdate((u) => u && { ...u, phase: "installing" });
+    try {
+      await api.installUpdate();
+      setAppUpdate((u) => u && { ...u, phase: "installed" });
+      if (await confirmDialog(`새 버전(${appUpdate.version})을 설치했습니다.\n다시 시작하면 적용됩니다. 지금 다시 시작할까요?`, "다시 시작", "나중에")) await restartForUpdate();
+    } catch (e) {
+      setAppUpdate((u) => u && { ...u, phase: "ready" });
+      notify(e instanceof Error ? e.message : "업데이트를 설치하지 못했습니다.", true);
+    }
   };
   const canLeave = async () => !dirty || await confirmDialog("\uC800\uC7A5\uD558\uC9C0 \uC54A\uC740 \uBCC0\uACBD\uC0AC\uD56D\uC774 \uC788\uC2B5\uB2C8\uB2E4. \uB2E4\uB978 \uD654\uBA74\uC744 \uC5F4\uAE4C\uC694?");
   const open2 = async (item) => {
@@ -46307,6 +46334,13 @@ ${text}`;
         }, disabled, children: [
           /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Users, { size: 16 }),
           "\uD300 \uBC30\uD3EC & \uC0AC\uC6A9 \uC548\uB0B4"
+        ] }),
+        appUpdate && /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { className: "update-banner" + (appUpdate.blocked ? " blocked" : ""), onClick: startUpdate, disabled: appUpdate.phase === "installing" || appUpdate.phase !== "installed" && !!busy, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { className: "update-dot" }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("span", { children: [
+            appUpdate.phase === "installing" ? "업데이트 설치 중…" : appUpdate.phase === "installed" ? "다시 시작해서 적용" : `새 버전 ${appUpdate.version} 사용 가능`,
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("small", { children: appUpdate.phase === "installed" ? `버전 ${appUpdate.version} 설치됨` : appUpdate.blocked ? "전체 설치 파일 필요" : "눌러서 업데이트" })
+          ] })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { onClick: () => feedbackDialog({ context: "\uD654\uBA74: " + (current ? tabs.find((t) => t.id === tab)?.name || tab : "\uD648") }), children: [
           /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(MessageSquare, { size: 16 }),
@@ -46945,7 +46979,7 @@ ${text}`;
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("footer", { children: [
         /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { title: dataDirectory, children: "\uAC1C\uC778 PC\uC5D0 \uC800\uC7A5 \xB7 \uACF5\uC720\uB294 \uD504\uB85C\uC81D\uD2B8 \uD30C\uC77C\uB85C" }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: "SHOTPLAN 0.7.0 \xB7 \uAD11\uACE0 / \uBE0C\uB79C\uB4DC / \uC81C\uD488" }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: `SHOTPLAN ${appVersion || "0.7.0"} \xB7 \uAD11\uACE0 / \uBE0C\uB79C\uB4DC / \uC81C\uD488` }),
         /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { onClick: () => void api.usage(), children: [
           "AI \uC0AC\uC6A9\uB7C9 \uD655\uC778 ",
           /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(ArrowUpRight, { size: 12 })
