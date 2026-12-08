@@ -133,7 +133,7 @@ async function build() {
   if (!embedded) fail("app/dist/updater.mjs 의 UPDATE_PUBLIC_KEY 가 비어 있습니다. 공개키를 먼저 넣어 주세요.");
   const privateKey = await loadPrivate();
   if (embedded !== publicKeyOf(privateKey)) fail("이 서명 키가 앱에 들어 있는 공개키와 짝이 맞지 않습니다. 다른 키 파일을 쓰고 있지 않은지 확인하세요.");
-  const version = JSON.parse(readFileSync(join(app, "package.json"), "utf8")).version;
+  const version = JSON.parse(readFileSync(join(app, "package.json"), "utf8").replace(/^\uFEFF/, "")).version;
   if (!/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(version)) fail(`app/package.json 의 version 형식이 올바르지 않습니다: ${version}`);
   const files = {};
   for (const path of [...walk(join(app, "dist")), join(app, "package.json")]) files[relative(app, path).split(sep).join("/")] = readFileSync(path).toString("base64");

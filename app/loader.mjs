@@ -6,7 +6,14 @@ import { join, dirname } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const bundled = JSON.parse(readFileSync(join(here, "package.json"), "utf8")).version;
+// 메모장 등이 앞에 붙이는 BOM 문자가 있어도 읽을 수 있게 한다.
+const bundled = (() => {
+  try {
+    return JSON.parse(readFileSync(join(here, "package.json"), "utf8").replace(/^\uFEFF/, "")).version || app.getVersion();
+  } catch {
+    return app.getVersion();
+  }
+})();
 const dataDir = process.env.SHOTPLAN_DATA_DIR || join(app.getPath("appData"), "Shotplan Personal");
 const updates = join(dataDir, "updates");
 const cmp = (a, b) => {
