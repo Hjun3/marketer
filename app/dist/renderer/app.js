@@ -45827,7 +45827,7 @@ function changesDialog(title, items) {
   ok.focus();
 }
 var MessageSquare = createLucideIcon("message-square", [["path", { d: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", key: "ms1" }]]);
-function feedbackDialog({ kind = "불편한 점", context = "", note = "" } = {}) {
+function feedbackDialog({ kind = "불편한 점", context = "", note = "", screen = "특정 화면 아님" } = {}) {
   if (document.querySelector(".feedback-box")) return;
   const el = (tag, props = {}, ...children) => {
     const node = Object.assign(document.createElement(tag), props);
@@ -45836,12 +45836,24 @@ function feedbackDialog({ kind = "불편한 점", context = "", note = "" } = {}
   };
   const previous = document.activeElement;
   const select = el("select", {}, ...["오류", "불편한 점", "기능 제안", "기타"].map((k) => el("option", { value: k, textContent: k, selected: k === kind })));
+  const screens = ["홈", ...tabs.map((t) => t.name), "특정 화면 아님"], DIRECT = "직접 입력";
+  const screenSelect = el("select", {}, ...[...screens, DIRECT].map((k) => el("option", { value: k, textContent: k, selected: k === (screens.includes(screen) ? screen : DIRECT) })));
+  const screenInput = el("input", { maxLength: 100, placeholder: "어느 화면이나 기능인지 적어 주세요", value: screens.includes(screen) ? "" : screen });
+  const syncScreen = () => {
+    screenInput.hidden = screenSelect.value !== DIRECT;
+  };
+  screenSelect.onchange = () => {
+    syncScreen();
+    if (!screenInput.hidden) screenInput.focus();
+  };
+  syncScreen();
+  const fullContext = () => "화면: " + (screenSelect.value === DIRECT ? screenInput.value.trim() || "(입력 안 함)" : screenSelect.value) + (context ? "\n" + context : "");
   const text = el("textarea", { maxLength: 4e3, placeholder: "어떤 화면에서 무엇을 하다가 어떤 점이 불편했는지, 또는 어떤 기능이 있으면 좋을지 적어 주세요." });
   const contact = el("input", { maxLength: 200, placeholder: "답변이 필요하면 이름이나 연락처 (선택)" });
   const status = el("p", { className: "feedback-status" });
   const cancel = el("button", { textContent: "닫기" }), send = el("button", { className: "primary", textContent: "보내기" });
-  const info = el("small", { textContent: "함께 보내는 정보: 앱 버전, 운영체제, 현재 화면" + (note ? ", " + note : "") + ". 기획안·프로젝트 내용은 보내지 않습니다." });
-  const box = el("div", { className: "confirm-box feedback-box" }, el("h3", { textContent: "피드백 보내기" }), el("label", {}, el("span", { textContent: "종류" }), select), el("label", {}, el("span", { textContent: "내용" }), text), el("label", {}, el("span", { textContent: "연락처" }), contact), info, status, el("div", { className: "confirm-actions" }, cancel, send));
+  const info = el("small", { textContent: "함께 보내는 정보: 앱 버전, 운영체제, 고른 화면" + (note ? ", " + note : "") + ". 기획안·프로젝트 내용은 보내지 않습니다." });
+  const box = el("div", { className: "confirm-box feedback-box" }, el("h3", { textContent: "피드백 보내기" }), el("label", {}, el("span", { textContent: "종류" }), select), el("label", {}, el("span", { textContent: "관련 화면" }), screenSelect, screenInput), el("label", {}, el("span", { textContent: "내용" }), text), el("label", {}, el("span", { textContent: "연락처" }), contact), info, status, el("div", { className: "confirm-actions" }, cancel, send));
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-modal", "true");
   const back = el("div", { className: "confirm-backdrop" }, box);
@@ -45869,11 +45881,11 @@ function feedbackDialog({ kind = "불편한 점", context = "", note = "" } = {}
     status.className = "feedback-status";
     status.textContent = "보내는 중…";
     try {
-      await window.shotplan.sendFeedback({ kind: select.value, text: text.value, contact: contact.value, context });
+      await window.shotplan.sendFeedback({ kind: select.value, text: text.value, contact: contact.value, context: fullContext() });
       box.replaceChildren(el("h3", { textContent: "보내 주셔서 감사합니다" }), el("p", { textContent: "보내 주신 내용은 다음 업데이트에 참고하겠습니다." }), el("div", { className: "confirm-actions" }, Object.assign(el("button", { className: "primary", textContent: "닫기" }), { onclick: close })));
       box.querySelector("button").focus();
     } catch (error) {
-      const copy = `[${select.value}] ${text.value}\n${context}`;
+      const copy = `[${select.value}] ${text.value}\n${fullContext()}`;
       let copied = false;
       try {
         await navigator.clipboard.writeText(copy);
@@ -46342,7 +46354,7 @@ ${text}`;
             /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("small", { children: appUpdate.phase === "installed" ? `버전 ${appUpdate.version} 설치됨` : appUpdate.blocked ? "전체 설치 파일 필요" : "눌러서 업데이트" })
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { onClick: () => feedbackDialog({ context: "\uD654\uBA74: " + (current ? tabs.find((t) => t.id === tab)?.name || tab : "\uD648") }), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { onClick: () => feedbackDialog({ screen: current ? tabs.find((t) => t.id === tab)?.name || "\uD2B9\uC815 \uD654\uBA74 \uC544\uB2D8" : "\uD648" }), children: [
           /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(MessageSquare, { size: 16 }),
           "\uD53C\uB4DC\uBC31 \uBCF4\uB0B4\uAE30"
         ] }),
