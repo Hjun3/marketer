@@ -1,7 +1,7 @@
 {
   "name": "shotplan-personal",
   "productName": "Shotplan",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "main": "loader.mjs",
   "type": "module",
   "private": true
