@@ -45712,7 +45712,7 @@ function RecoveryPanel({ message, onAction, onClose, disabled }) {
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { children: [
       advice.action && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { disabled, onClick: () => onAction(advice.action), children: advice.label }),
-      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { onClick: () => feedbackDialog({ kind: "\uC624\uB958", context: "\uC624\uB958: " + message, note: "\uC624\uB958 \uBB38\uAD6C" }), children: "\uC774 \uC624\uB958 \uC54C\uB9AC\uAE30" }),
+      feedbackEnabled && /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { onClick: () => feedbackDialog({ kind: "\uC624\uB958", context: "\uC624\uB958: " + message, note: "\uC624\uB958 \uBB38\uAD6C" }), children: "\uC774 \uC624\uB958 \uC54C\uB9AC\uAE30" }),
       /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("button", { disabled, onClick: onClose, children: "\uC548\uB0B4 \uB2EB\uAE30" })
     ] })
   ] });
@@ -45827,8 +45827,100 @@ function changesDialog(title, items) {
   ok.focus();
 }
 var MessageSquare = createLucideIcon("message-square", [["path", { d: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", key: "ms1" }]]);
+// 앱 설정에서 피드백을 끄면 false.
+var feedbackEnabled = true;
+// 새 기능 안내문 버전. 문구를 바꾸면 올려서 다시 확인받는다.
+var NOTICE_VERSION = 1;
+// 안내·업데이트 내역·업데이트 확인은 앱을 켠 뒤 한 번만.
+var startupDone = false;
+function noticeDialog(dataDirectory, review = false) {
+  return new Promise((done) => {
+    const el = (tag, props = {}, ...children) => {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    };
+    const item = (title, text) => el("li", {}, el("b", { textContent: title }), el("span", { textContent: text }));
+    const folder = el("button", { textContent: "폴더 열기", className: "notice-folder" });
+    folder.onclick = () => void window.shotplan.openDataFolder().catch(() => {});
+    const backup = el("li", {}, el("b", { textContent: "먼저 백업해 주세요" }), el("span", { textContent: "이 버전에서 저장한 프로젝트는 이전 버전에서 열리지 않을 수 있습니다. 처음 사용하기 전에 아래 폴더를 통째로 다른 곳에 복사해 두세요." }), el("div", { className: "notice-path" }, el("code", { textContent: dataDirectory || "%APPDATA%\\Shotplan Personal" }), folder));
+    const check = el("input", { type: "checkbox" });
+    const ok = el("button", { className: "primary", textContent: review ? "닫기" : "시작하기", disabled: !review });
+    check.onchange = () => {
+      ok.disabled = !check.checked;
+    };
+    const box = el("div", { className: "confirm-box feedback-box notice-box" },
+      el("h3", { textContent: "이번 버전에서 새로 생긴 기능 안내" }),
+      el("p", { textContent: "이 버전은 기존 Shotplan에 기능을 추가한 개선판입니다. 아래 내용을 확인해 주세요." }),
+      el("ol", {},
+        item("업데이트 확인", "앱을 켤 때 GitHub에서 새 버전이 있는지 확인합니다. 새 버전은 직접 \"업데이트\"를 눌러야 설치되고, 배포자 서명이 확인된 파일만 설치됩니다. 앱 설정에서 끌 수 있습니다."),
+        item("피드백 보내기", "직접 보낼 때만 종류, 내용, 고른 화면, 앱 버전, 운영체제가 배포자의 구글 설문지로 전송됩니다. 기획안과 프로젝트 내용은 보내지 않습니다. 앱 설정에서 끌 수 있습니다."),
+        backup),
+      review ? "" : el("label", { className: "notice-check" }, check, el("span", { textContent: "위 내용을 확인했습니다" })),
+      el("div", { className: "confirm-actions" }, ok));
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    const back = el("div", { className: "confirm-backdrop" }, box);
+    document.body.append(back);
+    ok.onclick = async () => {
+      if (!review) {
+        ok.disabled = true;
+        try {
+          await window.shotplan.acceptNotice(NOTICE_VERSION);
+        } catch {
+        }
+      }
+      back.remove();
+      done();
+    };
+    (review ? ok : check).focus();
+  });
+}
+function settingsDialog(current, save) {
+  const el = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+  const previous = document.activeElement;
+  const updates = el("input", { type: "checkbox", checked: current.checkUpdates }), feedback = el("input", { type: "checkbox", checked: current.feedback });
+  const status = el("p", { className: "feedback-status" });
+  const cancel = el("button", { textContent: "닫기" }), ok = el("button", { className: "primary", textContent: "저장" }), review = el("button", { textContent: "새 기능 안내 다시 보기", className: "settings-link" });
+  const row = (input, title, text) => el("label", { className: "settings-row" }, input, el("span", {}, el("b", { textContent: title }), el("small", { textContent: text })));
+  const box = el("div", { className: "confirm-box feedback-box settings-box" }, el("h3", { textContent: "앱 설정" }), row(updates, "시작할 때 새 버전 확인", "끄면 GitHub에 접속하지 않고, 업데이트 알림도 뜨지 않습니다."), row(feedback, "피드백 보내기 사용", "끄면 피드백 버튼과 \"이 오류 알리기\" 버튼이 사라집니다."), review, status, el("div", { className: "confirm-actions" }, cancel, ok));
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-modal", "true");
+  const back = el("div", { className: "confirm-backdrop" }, box);
+  document.body.append(back);
+  const close = () => {
+    document.removeEventListener("keydown", key, true);
+    back.remove();
+    previous?.focus?.();
+  };
+  const key = (e) => {
+    if (e.key === "Escape" && !ok.disabled) {
+      e.preventDefault();
+      close();
+    }
+  };
+  document.addEventListener("keydown", key, true);
+  cancel.onclick = close;
+  review.onclick = () => void noticeDialog(current.dataDirectory, true);
+  ok.onclick = async () => {
+    ok.disabled = cancel.disabled = true;
+    try {
+      await save({ checkUpdates: updates.checked, feedback: feedback.checked });
+      close();
+    } catch (error) {
+      status.className = "feedback-status error";
+      status.textContent = String(error?.message || error).replace(/^Error: /, "");
+      ok.disabled = cancel.disabled = false;
+    }
+  };
+  ok.focus();
+}
 function feedbackDialog({ kind = "오류", context = "", note = "", screen = "특정 화면 아님" } = {}) {
-  if (document.querySelector(".feedback-box")) return;
+  if (!feedbackEnabled || document.querySelector(".feedback-box")) return;
   const el = (tag, props = {}, ...children) => {
     const node = Object.assign(document.createElement(tag), props);
     node.append(...children);
@@ -45849,11 +45941,10 @@ function feedbackDialog({ kind = "오류", context = "", note = "", screen = "�
   syncScreen();
   const fullContext = () => "화면: " + (screenSelect.value === DIRECT ? screenInput.value.trim() || "(입력 안 함)" : screenSelect.value) + (context ? "\n" + context : "");
   const text = el("textarea", { maxLength: 4e3, placeholder: "어떤 화면에서 무엇을 하다가 어떤 점이 불편했는지, 또는 어떤 기능이 있으면 좋을지 적어 주세요." });
-  const contact = el("input", { maxLength: 200, placeholder: "답변이 필요하면 이름이나 연락처 (선택)" });
   const status = el("p", { className: "feedback-status" });
   const cancel = el("button", { textContent: "닫기" }), send = el("button", { className: "primary", textContent: "보내기" });
   const info = el("small", { textContent: "함께 보내는 정보: 앱 버전, 운영체제, 고른 화면" + (note ? ", " + note : "") + ". 기획안·프로젝트 내용은 보내지 않습니다." });
-  const box = el("div", { className: "confirm-box feedback-box" }, el("h3", { textContent: "피드백 보내기" }), el("label", {}, el("span", { textContent: "종류" }), select), el("label", {}, el("span", { textContent: "관련 화면" }), screenSelect, screenInput), el("label", {}, el("span", { textContent: "내용" }), text), el("label", {}, el("span", { textContent: "연락처" }), contact), info, status, el("div", { className: "confirm-actions" }, cancel, send));
+  const box = el("div", { className: "confirm-box feedback-box" }, el("h3", { textContent: "피드백 보내기" }), el("label", {}, el("span", { textContent: "종류" }), select), el("label", {}, el("span", { textContent: "관련 화면" }), screenSelect, screenInput), el("label", {}, el("span", { textContent: "내용" }), text), el("p", { className: "feedback-warning", textContent: "회사 기밀(기획안 내용, 제품 정보 등)이나 이름·연락처 같은 개인정보는 적지 마세요." }), info, status, el("div", { className: "confirm-actions" }, cancel, send));
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-modal", "true");
   const back = el("div", { className: "confirm-backdrop" }, box);
@@ -45881,7 +45972,7 @@ function feedbackDialog({ kind = "오류", context = "", note = "", screen = "�
     status.className = "feedback-status";
     status.textContent = "보내는 중…";
     try {
-      await window.shotplan.sendFeedback({ kind: select.value, text: text.value, contact: contact.value, context: fullContext() });
+      await window.shotplan.sendFeedback({ kind: select.value, text: text.value, context: fullContext() });
       box.replaceChildren(el("h3", { textContent: "보내 주셔서 감사합니다" }), el("p", { textContent: "보내 주신 내용은 다음 업데이트에 참고하겠습니다." }), el("div", { className: "confirm-actions" }, Object.assign(el("button", { className: "primary", textContent: "닫기" }), { onclick: close })));
       box.querySelector("button").focus();
     } catch (error) {
@@ -45966,6 +46057,7 @@ function App() {
   const [dataDirectory, setDataDirectory] = (0, import_react8.useState)("");
   const [appVersion, setAppVersion] = (0, import_react8.useState)("");
   const [appUpdate, setAppUpdate] = (0, import_react8.useState)(null);
+  const [appSettings, setAppSettings] = (0, import_react8.useState)({ checkUpdates: true, feedback: true });
   const [notion, setNotion] = (0, import_react8.useState)({ connected: false, workspace: "", user: "" });
   const [session, setSession] = (0, import_react8.useState)(null), [projects, setProjects] = (0, import_react8.useState)([]), [current, setCurrent] = (0, import_react8.useState)(null), [tab, setTab] = (0, import_react8.useState)("brief"), [dirty, setDirty] = (0, import_react8.useState)(false), [busy, setBusy] = (0, import_react8.useState)(""), [toast, setToast] = (0, import_react8.useState)(null), [models, setModels] = (0, import_react8.useState)([]), [model, setModel] = (0, import_react8.useState)(""), [selectedShot, setSelectedShot] = (0, import_react8.useState)(""), [history, setHistory] = (0, import_react8.useState)([]), [importNote, setImportNote] = (0, import_react8.useState)("");
   const notify = (text, error62 = false) => setToast({ text, error: error62 });
@@ -46003,13 +46095,22 @@ function App() {
     setDataDirectory(b.dataDirectory || "");
     setGlobalInstructions(b.instructions || "");
     setAppVersion(b.appVersion || "");
-    if (b.appVersion) {
-      // 버전이 바뀐 뒤 처음 켰을 때 한 번만 바뀐 점을 보여 준다.
+    const settings = b.settings || { checkUpdates: true, feedback: true };
+    setAppSettings(settings);
+    feedbackEnabled = settings.feedback;
+    // 새 기능 안내를 아직 확인하지 않았으면 먼저 보여 주고, 그 다음 버전이 바뀐 뒤 처음 켰을 때 한 번만 바뀐 점을 보여 준다.
+    if (!startupDone) {
+      startupDone = true;
       const seen = localStorage.getItem("shotplan-seen-version");
-      localStorage.setItem("shotplan-seen-version", b.appVersion);
-      if (seen !== b.appVersion) setTimeout(() => void showChangelog(seen || "", `새 버전 ${b.appVersion}로 업데이트되었습니다`), 800);
+      const afterNotice = () => {
+        if (!b.appVersion) return;
+        localStorage.setItem("shotplan-seen-version", b.appVersion);
+        if (seen !== b.appVersion) setTimeout(() => void showChangelog(seen || "", `새 버전 ${b.appVersion}로 업데이트되었습니다`), 300);
+      };
+      if ((b.noticeVersion || 0) < NOTICE_VERSION) setTimeout(() => void noticeDialog(b.dataDirectory || "").then(afterNotice), 500);
+      else afterNotice();
+      if (b.updates && settings.checkUpdates) setTimeout(() => api.checkUpdate().then((u) => u && setAppUpdate({ ...u, phase: "ready" })).catch(() => {}), 4e3);
     }
-    if (b.updates) setTimeout(() => api.checkUpdate().then((u) => u && setAppUpdate({ ...u, phase: "ready" })).catch(() => {}), 4e3);
     setProjects(b.projects);
     const lastItem = b.projects.find((p) => p.id === localStorage.getItem("shotplan-last-project"));
     const last = lastItem ? await api.open(lastItem.id).catch(() => null) : null;
@@ -46082,6 +46183,13 @@ function App() {
     }
     changesDialog(title, list.map((e) => ({ title: `버전 ${e.version}` + (e.date ? ` · ${e.date}` : ""), detail: e.items.map((i) => "• " + i).join("\n") })));
   };
+  const openSettings = () => settingsDialog({ ...appSettings, dataDirectory }, async (value) => {
+    const next = await api.setSettings(value);
+    setAppSettings(next);
+    feedbackEnabled = next.feedback;
+    if (!next.checkUpdates) setAppUpdate((u) => u?.phase === "installed" ? u : null);
+    notify("앱 설정을 저장했습니다.");
+  });
   const restartForUpdate = async () => {
     if (dirty && !await confirmDialog("저장하지 않은 변경사항이 있습니다. 저장하지 않고 다시 시작할까요?", "다시 시작", "취소")) return;
     try {
@@ -46376,7 +46484,11 @@ ${text}`;
             /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("small", { children: appUpdate.phase === "installed" ? `버전 ${appUpdate.version} 설치됨` : appUpdate.blocked ? "전체 설치 파일 필요" : "눌러서 업데이트" })
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { onClick: () => feedbackDialog({ screen: current ? tabs.find((t) => t.id === tab)?.name || "\uD2B9\uC815 \uD654\uBA74 \uC544\uB2D8" : "\uD648" }), children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { onClick: openSettings, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Settings2, { size: 16 }),
+          "앱 설정"
+        ] }),
+        appSettings.feedback && /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { onClick: () => feedbackDialog({ screen: current ? tabs.find((t) => t.id === tab)?.name || "\uD2B9\uC815 \uD654\uBA74 \uC544\uB2D8" : "\uD648" }), children: [
           /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(MessageSquare, { size: 16 }),
           "\uD53C\uB4DC\uBC31 \uBCF4\uB0B4\uAE30"
         ] }),

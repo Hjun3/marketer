@@ -26242,12 +26242,12 @@ app.on("will-quit", () => trace("will-quit"));
 process.on("exit", (code) => trace("exit " + code));
 for (const name of ["session", "logs", "crashes"]) mkdirSync(join5(dataDir, name), { recursive: true });
 // 피드백을 받을 구글 폼. action은 폼의 formResponse 주소, entries는 질문별 entry 번호(예: "entry.123456").
-var FEEDBACK_FORM = { action: "https://docs.google.com/forms/d/e/1FAIpQLSdUnm9bzmvi_yyobET3fD3rRoUPBGMWffqYq82XXnLgH07jAA/formResponse", entries: { kind: "entry.1404572727", text: "entry.103227087", version: "entry.1520995180", context: "entry.903395843", contact: "entry.1226012242" } };
+var FEEDBACK_FORM = { action: "https://docs.google.com/forms/d/e/1FAIpQLSdUnm9bzmvi_yyobET3fD3rRoUPBGMWffqYq82XXnLgH07jAA/formResponse", entries: { kind: "entry.1404572727", text: "entry.103227087", version: "entry.1520995180", context: "entry.903395843" } };
 var FEEDBACK_KINDS = ["오류", "불편한 점", "기능 제안", "기타"];
 // 실제로 실행 중인 버전(업데이트로 받은 버전이면 그 버전).
 var appVersion = () => globalThis.__shotplanBoot?.version || app.getVersion();
 async function sendFeedback(input2) {
-  const v = external_exports.object({ kind: external_exports.enum(FEEDBACK_KINDS), text: external_exports.string().trim().min(1).max(4e3), contact: external_exports.string().trim().max(200), context: external_exports.string().max(3e3) }).strict().parse(input2);
+  const v = external_exports.object({ kind: external_exports.enum(FEEDBACK_KINDS), text: external_exports.string().trim().min(1).max(4e3), context: external_exports.string().max(3e3) }).strict().parse(input2);
   const f = FEEDBACK_FORM;
   if (!/^https:\/\/docs\.google\.com\/forms\/d\/e\/[\w-]+\/formResponse$/.test(f.action) || Object.values(f.entries).some((e2) => !/^entry\.\d+$/.test(e2))) throw new Error("피드백을 받을 주소가 아직 설정되지 않았습니다.");
   const body = new URLSearchParams();
@@ -26255,7 +26255,6 @@ async function sendFeedback(input2) {
   body.set(f.entries.text, v.text);
   body.set(f.entries.version, `${appVersion()} · ${process.platform}`);
   body.set(f.entries.context, v.context);
-  body.set(f.entries.contact, v.contact);
   const r = await fetch(f.action, { method: "POST", body, redirect: "manual", signal: AbortSignal.timeout(15e3) });
   if (r.status >= 400) throw new Error(`피드백 서버가 응답하지 않았습니다 (${r.status}).`);
   return true;
@@ -26341,6 +26340,11 @@ if (single) {
       const instructionsFile = join5(dataDir, "ai-instructions.json");
       const savedInstructions = await readJson(instructionsFile, null).catch(() => null);
       userInstructionState.global = typeof savedInstructions?.global === "string" ? savedInstructions.global.slice(0, USER_INSTRUCTIONS_MAX) : "";
+      // 앱 설정: 업데이트 확인·피드백 사용 여부와 새 기능 안내 확인 기록.
+      const settingsFile = join5(dataDir, "app-settings.json");
+      const storedSettings = await readJson(settingsFile, null).catch(() => null) || {};
+      const appSettings = { checkUpdates: storedSettings.checkUpdates !== false, feedback: storedSettings.feedback !== false, notice: storedSettings.notice && Number.isInteger(storedSettings.notice.version) ? { version: storedSettings.notice.version, at: String(storedSettings.notice.at || "") } : null };
+      const saveSettings = () => writeFile(settingsFile, JSON.stringify(appSettings, null, 2));
       const notion = new NotionManager(join5(dataDir, "notion"), { available: () => safeStorage.isEncryptionAvailable() && (process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text"), encrypt: (s) => safeStorage.encryptString(s), decrypt: (b) => safeStorage.decryptString(b) }, async (url2) => {
         if (new URL(url2).origin !== "https://mcp.notion.com") throw new Error("\uD5C8\uC6A9\uB418\uC9C0 \uC54A\uC740 \uB178\uC158 \uB85C\uADF8\uC778 \uC8FC\uC18C\uC785\uB2C8\uB2E4.");
         await shell.openExternal(url2);
@@ -26354,7 +26358,7 @@ if (single) {
       const noJob = () => {
         if (job || notionBusy || authBusy) throw new Error("\uC9C4\uD589 \uC911\uC778 \uC791\uC5C5\uC744 \uBA3C\uC800 \uC644\uB8CC\uD558\uAC70\uB098 \uC911\uC9C0\uD574 \uC8FC\uC138\uC694.");
       };
-      handle2("bootstrap", async () => ({ session: await auth.session(), notion: await notion.status((await identity()).owner), projects: await store.list((await identity()).owner), version: TEMPLATE_VERSION, rules: RULES, dataDirectory: dataDir, instructions: userInstructionState.global, appVersion: appVersion(), updates: updateEnabled() }));
+      handle2("bootstrap", async () => ({ session: await auth.session(), notion: await notion.status((await identity()).owner), projects: await store.list((await identity()).owner), version: TEMPLATE_VERSION, rules: RULES, dataDirectory: dataDir, instructions: userInstructionState.global, appVersion: appVersion(), updates: updateEnabled(), settings: { checkUpdates: appSettings.checkUpdates, feedback: appSettings.feedback }, noticeVersion: appSettings.notice?.version || 0 }));
       handle2("gemini-setup", () => shell.openExternal("https://aistudio.google.com/apikey"));
       handle2("gemini-info", () => shell.openExternal("https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite"));
       handle2("gemini-connect", async (value) => {
@@ -26569,9 +26573,25 @@ if (single) {
       });
       handle2("usage", async () => shell.openExternal((await auth.session()).provider === "gemini" ? "https://aistudio.google.com/usage" : "https://chatgpt.com/#settings/Usage"));
       handle2("close", () => window?.close());
-      handle2("feedback-send", (value) => sendFeedback(value));
+      handle2("feedback-send", (value) => {
+        if (!appSettings.feedback) throw new Error("\uD53C\uB4DC\uBC31 \uBCF4\uB0B4\uAE30\uAC00 \uAEBC\uC838 \uC788\uC2B5\uB2C8\uB2E4.");
+        return sendFeedback(value);
+      });
+      handle2("settings-set", async (value) => {
+        const v = external_exports.object({ checkUpdates: external_exports.boolean().optional(), feedback: external_exports.boolean().optional() }).strict().parse(value);
+        Object.assign(appSettings, v);
+        await saveSettings();
+        return { checkUpdates: appSettings.checkUpdates, feedback: appSettings.feedback };
+      });
+      handle2("notice-accept", async (value) => {
+        appSettings.notice = { version: external_exports.number().int().min(1).max(1e3).parse(value), at: (/* @__PURE__ */ new Date()).toISOString() };
+        await saveSettings();
+        return true;
+      });
+      handle2("open-data-folder", () => shell.openPath(dataDir));
       let pendingUpdate = null, updateBusy = false;
       handle2("update-check", async () => {
+        if (!appSettings.checkUpdates) return null;
         try {
           pendingUpdate = await checkUpdate(appVersion(), join5(dataDir, "updates"));
         } catch (error62) {

@@ -38,3 +38,15 @@
 .sidebar-bottom button.update-banner.blocked{background:#f6efe2;border-color:#e6dcc4;color:#7a6236}
 .update-banner small{display:block;font-size:9px;font-weight:400;color:#6f7f68;margin-top:2px}
 .update-dot{width:7px;height:7px;border-radius:50%;background:#bf542d;margin-top:5px;flex-shrink:0}
+.feedback-box .feedback-warning{font-size:12px;color:#9a5b2f;background:#fbf2e8;border:1px solid #f0dcc6;border-radius:7px;padding:8px 10px;margin:0 0 10px}
+.notice-box{width:min(600px,calc(100vw - 40px))}
+.notice-box ol{margin:0 0 14px;padding-left:20px}
+.notice-box li{margin-bottom:12px;font-size:13px;line-height:1.6;color:#3b4846}
+.notice-box li b{display:block;color:#263538;margin-bottom:2px}
+.notice-path{display:flex;align-items:center;gap:8px;margin-top:6px}
+.notice-path code{flex:1;font-size:11px;background:#f3f4f0;border:1px solid #e0e4da;border-radius:6px;padding:6px 8px;word-break:break-all}
+.notice-path button{font-size:12px;padding:6px 10px}
+.feedback-box label.notice-check,.feedback-box label.settings-row{flex-direction:row;align-items:flex-start;gap:10px;font-size:13px;color:#263538}
+.settings-row span{display:flex;flex-direction:column;gap:2px}
+.settings-row small{margin:0}
+.feedback-box .settings-link{background:none;border:0;padding:0;color:#55615c;text-decoration:underline;font-size:12px;margin:2px 0 6px}
