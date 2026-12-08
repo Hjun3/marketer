@@ -36,6 +36,36 @@ async function readCurrent(updatesDir) {
     return { bad: [] };
   }
 }
+const KEPT = ["latest.json", "latest.json.sig"];
+async function listFiles(dir, base = dir) {
+  const out = [];
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...await listFiles(path, base));
+    else out.push(path.slice(base.length + 1).split(sep).join("/"));
+  }
+  return out;
+}
+// 설치된 업데이트 폴더가 서명된 원본과 한 글자도 다르지 않은지 확인한다. 공개키는 이 파일(호출한 쪽에 함께 들어 있는 것)의 것을 쓴다.
+export async function verifyInstalled(dir, version) {
+  try {
+    if (!UPDATE_PUBLIC_KEY) return false;
+    const raw = await readFile(join(dir, "latest.json")), sig = await readFile(join(dir, "latest.json.sig"), "utf8");
+    if (!verifySignature(raw, sig)) return false;
+    const m = JSON.parse(raw.toString("utf8"));
+    if (m.format !== "shotplan-update-v1" || m.version !== version || m.file !== `shotplan-app-${version}.bundle`) return false;
+    const bytes = await readFile(join(dir, m.file));
+    if (bytes.length !== m.size || createHash("sha256").update(bytes).digest("hex") !== m.sha256) return false;
+    const pack = JSON.parse(gunzipSync(bytes, { maxOutputLength: 2e8 }).toString("utf8"));
+    if (pack.format !== "shotplan-bundle-v1" || pack.version !== version) return false;
+    const expected = Object.keys(pack.files), present = (await listFiles(dir)).filter((n) => !KEPT.includes(n) && n !== m.file);
+    if (present.length !== expected.length || present.some((n) => !Object.hasOwn(pack.files, n))) return false;
+    for (const name of expected) if (!(await readFile(join(dir, name))).equals(Buffer.from(String(pack.files[name]), "base64"))) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
 export function verifySignature(bytes, signatureBase64, publicKey = UPDATE_PUBLIC_KEY) {
   const key = createPublicKey({ key: Buffer.from(publicKey, "base64"), format: "der", type: "spki" });
   return verify(null, bytes, key, Buffer.from(String(signatureBase64).trim(), "base64"));
@@ -51,7 +81,7 @@ export async function checkUpdate(currentVersion, updatesDir = "") {
   // 이 PC에서 실행에 실패했던 버전은 다시 권하지 않는다.
   if (updatesDir && (await readCurrent(updatesDir)).bad.includes(m.version)) return null;
   const shell = parseInt(process.versions.electron, 10) || 0;
-  return { version: m.version, notes: String(m.notes || "").slice(0, 2e3), file: m.file, sha256: m.sha256, size: m.size, feed, blocked: Number(m.minElectron || 0) > shell };
+  return { version: m.version, notes: String(m.notes || "").slice(0, 2e3), file: m.file, sha256: m.sha256, size: m.size, feed, blocked: Number(m.minElectron || 0) > shell, manifest: raw.toString("base64"), signature: sig.toString("utf8").trim() };
 }
 export async function installUpdate(m, updatesDir) {
   if (m.blocked) throw new Error("이 버전은 전체 설치 파일로 업데이트해야 합니다.");
@@ -60,6 +90,7 @@ export async function installUpdate(m, updatesDir) {
   const pack = JSON.parse(gunzipSync(bytes, { maxOutputLength: 2e8 }).toString("utf8"));
   if (pack.format !== "shotplan-bundle-v1" || pack.version !== m.version || !pack.files || typeof pack.files !== "object") throw new Error("업데이트 파일 형식이 올바르지 않습니다.");
   const names = Object.keys(pack.files);
+  if (names.some((n) => KEPT.includes(n) || n === m.file)) throw new Error("업데이트 파일에 잘못된 경로가 있습니다.");
   if (!names.includes("dist/main.mjs") || !names.includes("dist/updater.mjs") || !names.includes("package.json")) throw new Error("업데이트 파일에 필요한 내용이 없습니다.");
   await mkdir(updatesDir, { recursive: true });
   const temp = join(updatesDir, `.tmp-${randomUUID()}`), target = join(updatesDir, m.version);
@@ -71,6 +102,11 @@ export async function installUpdate(m, updatesDir) {
       await mkdir(join(path, ".."), { recursive: true });
       await writeFile(path, Buffer.from(String(pack.files[name]), "base64"));
     }
+    // 실행할 때마다 다시 검사할 수 있도록 서명된 원본도 함께 보관한다.
+    await writeFile(join(temp, "latest.json"), Buffer.from(m.manifest, "base64"));
+    await writeFile(join(temp, "latest.json.sig"), m.signature);
+    await writeFile(join(temp, m.file), bytes);
+    if (!await verifyInstalled(temp, m.version)) throw new Error("설치한 업데이트를 검사하지 못했습니다.");
     await rm(target, { recursive: true, force: true });
     await rename(temp, target);
   } catch (error) {

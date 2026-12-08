@@ -1,7 +1,7 @@
 // 시작점: 앱 데이터 폴더에 설치된 업데이트가 함께 들어 있는 버전보다 새것이면 그것을, 아니면 함께 들어 있는 코드를 실행한다.
 // 업데이트 버전이 두 번 연속 화면을 띄우지 못하면 그 버전을 제외하고 함께 들어 있는 코드로 돌아간다.
 import { app } from "electron";
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, rmSync, appendFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 
@@ -34,7 +34,18 @@ let version = bundled, target = "";
 const current = process.env.SHOTPLAN_NO_UPDATE ? null : readJson(join(updates, "current.json"));
 if (current && /^\d+\.\d+\.\d+$/.test(current.version) && cmp(current.version, bundled) > 0 && !(current.bad || []).includes(current.version)) {
   const boot = readJson(join(updates, "boot.json")) || {}, fails = boot.version === current.version && boot.ok === false ? (boot.fails || 0) + 1 : 0;
-  if (fails >= 2) markBad(current, current.version);
+  // 함께 들어 있는 코드(바꿀 수 없는 쪽)의 공개키로, 설치된 업데이트가 서명된 원본 그대로인지 매번 확인한다.
+  const { verifyInstalled } = await import(pathToFileURL(join(here, "dist", "updater.mjs")).href);
+  const intact = await verifyInstalled(join(updates, current.version), current.version);
+  if (!intact) {
+    try {
+      mkdirSync(join(dataDir, "logs"), { recursive: true });
+      appendFileSync(join(dataDir, "logs", "update.log"), `${new Date().toISOString()} ${current.version} 업데이트 파일 검사 실패 - 함께 들어 있는 버전으로 실행\n`);
+    } catch {
+    }
+    rmSync(join(updates, current.version), { recursive: true, force: true });
+    rmSync(join(updates, "current.json"), { force: true });
+  } else if (fails >= 2) markBad(current, current.version);
   else {
     version = current.version;
     target = join(updates, current.version, "dist", "main.mjs");
