@@ -26343,7 +26343,7 @@ if (single) {
       // 앱 설정: 업데이트 확인·피드백 사용 여부와 새 기능 안내 확인 기록.
       const settingsFile = join5(dataDir, "app-settings.json");
       const storedSettings = await readJson(settingsFile, null).catch(() => null) || {};
-      const appSettings = { checkUpdates: storedSettings.checkUpdates !== false, feedback: storedSettings.feedback !== false, notice: storedSettings.notice && Number.isInteger(storedSettings.notice.version) ? { version: storedSettings.notice.version, at: String(storedSettings.notice.at || "") } : null };
+      const appSettings = { checkUpdates: storedSettings.checkUpdates !== false, notice: storedSettings.notice && Number.isInteger(storedSettings.notice.version) ? { version: storedSettings.notice.version, at: String(storedSettings.notice.at || "") } : null };
       const saveSettings = () => writeFile(settingsFile, JSON.stringify(appSettings, null, 2));
       const notion = new NotionManager(join5(dataDir, "notion"), { available: () => safeStorage.isEncryptionAvailable() && (process.platform !== "linux" || safeStorage.getSelectedStorageBackend() !== "basic_text"), encrypt: (s) => safeStorage.encryptString(s), decrypt: (b) => safeStorage.decryptString(b) }, async (url2) => {
         if (new URL(url2).origin !== "https://mcp.notion.com") throw new Error("\uD5C8\uC6A9\uB418\uC9C0 \uC54A\uC740 \uB178\uC158 \uB85C\uADF8\uC778 \uC8FC\uC18C\uC785\uB2C8\uB2E4.");
@@ -26358,7 +26358,7 @@ if (single) {
       const noJob = () => {
         if (job || notionBusy || authBusy) throw new Error("\uC9C4\uD589 \uC911\uC778 \uC791\uC5C5\uC744 \uBA3C\uC800 \uC644\uB8CC\uD558\uAC70\uB098 \uC911\uC9C0\uD574 \uC8FC\uC138\uC694.");
       };
-      handle2("bootstrap", async () => ({ session: await auth.session(), notion: await notion.status((await identity()).owner), projects: await store.list((await identity()).owner), version: TEMPLATE_VERSION, rules: RULES, dataDirectory: dataDir, instructions: userInstructionState.global, appVersion: appVersion(), updates: updateEnabled(), settings: { checkUpdates: appSettings.checkUpdates, feedback: appSettings.feedback }, noticeVersion: appSettings.notice?.version || 0 }));
+      handle2("bootstrap", async () => ({ session: await auth.session(), notion: await notion.status((await identity()).owner), projects: await store.list((await identity()).owner), version: TEMPLATE_VERSION, rules: RULES, dataDirectory: dataDir, instructions: userInstructionState.global, appVersion: appVersion(), updates: updateEnabled(), settings: { checkUpdates: appSettings.checkUpdates }, noticeVersion: appSettings.notice?.version || 0 }));
       handle2("gemini-setup", () => shell.openExternal("https://aistudio.google.com/apikey"));
       handle2("gemini-info", () => shell.openExternal("https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite"));
       handle2("gemini-connect", async (value) => {
@@ -26573,15 +26573,12 @@ if (single) {
       });
       handle2("usage", async () => shell.openExternal((await auth.session()).provider === "gemini" ? "https://aistudio.google.com/usage" : "https://chatgpt.com/#settings/Usage"));
       handle2("close", () => window?.close());
-      handle2("feedback-send", (value) => {
-        if (!appSettings.feedback) throw new Error("\uD53C\uB4DC\uBC31 \uBCF4\uB0B4\uAE30\uAC00 \uAEBC\uC838 \uC788\uC2B5\uB2C8\uB2E4.");
-        return sendFeedback(value);
-      });
+      handle2("feedback-send", (value) => sendFeedback(value));
       handle2("settings-set", async (value) => {
-        const v = external_exports.object({ checkUpdates: external_exports.boolean().optional(), feedback: external_exports.boolean().optional() }).strict().parse(value);
+        const v = external_exports.object({ checkUpdates: external_exports.boolean().optional() }).strict().parse(value);
         Object.assign(appSettings, v);
         await saveSettings();
-        return { checkUpdates: appSettings.checkUpdates, feedback: appSettings.feedback };
+        return { checkUpdates: appSettings.checkUpdates };
       });
       handle2("notice-accept", async (value) => {
         appSettings.notice = { version: external_exports.number().int().min(1).max(1e3).parse(value), at: (/* @__PURE__ */ new Date()).toISOString() };
