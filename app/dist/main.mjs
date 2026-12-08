@@ -26580,6 +26580,14 @@ if (single) {
         }
         return pendingUpdate && { version: pendingUpdate.version, notes: pendingUpdate.notes, blocked: pendingUpdate.blocked };
       });
+      handle2("changelog", async () => {
+        try {
+          const list = JSON.parse(await readFile5(join5(buildDir, "changelog.json"), "utf8"));
+          return Array.isArray(list) ? list.slice(0, 50).map((e) => ({ version: String(e.version || ""), date: String(e.date || ""), items: Array.isArray(e.items) ? e.items.slice(0, 40).map(String) : [] })) : [];
+        } catch {
+          return [];
+        }
+      });
       handle2("update-install", async () => {
         noJob();
         if (!pendingUpdate) throw new Error("\uC124\uCE58\uD560 \uC5C5\uB370\uC774\uD2B8\uAC00 \uC5C6\uC2B5\uB2C8\uB2E4.");

@@ -135,11 +135,19 @@ async function build() {
   if (embedded !== publicKeyOf(privateKey)) fail("이 서명 키가 앱에 들어 있는 공개키와 짝이 맞지 않습니다. 다른 키 파일을 쓰고 있지 않은지 확인하세요.");
   const version = JSON.parse(readFileSync(join(app, "package.json"), "utf8").replace(/^\uFEFF/, "")).version;
   if (!/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(version)) fail(`app/package.json 의 version 형식이 올바르지 않습니다: ${version}`);
+  // 앱 안 "업데이트 내역"에 보일 내용이 없으면 배포하지 않는다.
+  let entry = null;
+  try {
+    entry = JSON.parse(readFileSync(join(app, "dist", "changelog.json"), "utf8").replace(/^\uFEFF/, "")).find((e) => e.version === version);
+  } catch {
+    fail("app/dist/changelog.json 을 읽지 못했습니다. JSON 형식을 확인해 주세요.");
+  }
+  if (!entry || !entry.items?.length) fail(`app/dist/changelog.json 에 버전 ${version} 내역을 먼저 적어 주세요.`);
   const files = {};
   for (const path of [...walk(join(app, "dist")), join(app, "package.json")]) files[relative(app, path).split(sep).join("/")] = readFileSync(path).toString("base64");
   const bundle = gzipSync(JSON.stringify({ format: "shotplan-bundle-v1", version, files }), { level: 9 });
   const file = `shotplan-app-${version}.bundle`;
-  const manifest = Buffer.from(JSON.stringify({ format: "shotplan-update-v1", version, file, sha256: createHash("sha256").update(bundle).digest("hex"), size: bundle.length, minElectron: Number(opt("--min-electron", "0")) || 0, notes: opt("--notes", "").replace(/\\n/g, "\n").slice(0, 2e3), date: new Date().toISOString() }, null, 2));
+  const manifest = Buffer.from(JSON.stringify({ format: "shotplan-update-v1", version, file, sha256: createHash("sha256").update(bundle).digest("hex"), size: bundle.length, minElectron: Number(opt("--min-electron", "0")) || 0, notes: (opt("--notes", "") || entry.items.map((i) => "• " + i).join("\\n")).replace(/\\n/g, "\n").slice(0, 2e3), date: new Date().toISOString() }, null, 2));
   const out = join(root, "release", version);
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, file), bundle);

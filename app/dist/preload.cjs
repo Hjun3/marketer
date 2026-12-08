@@ -23,6 +23,7 @@ var bridge = {
   confirmClose: () => call("close-confirmed"),
   sendFeedback: (value) => call("feedback-send", value),
   checkUpdate: () => call("update-check"),
+  changelog: () => call("changelog"),
   installUpdate: () => call("update-install"),
   restartApp: () => call("app-restart"),
   bootstrap: () => call("bootstrap"),

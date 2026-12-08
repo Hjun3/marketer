@@ -46003,6 +46003,12 @@ function App() {
     setDataDirectory(b.dataDirectory || "");
     setGlobalInstructions(b.instructions || "");
     setAppVersion(b.appVersion || "");
+    if (b.appVersion) {
+      // 버전이 바뀐 뒤 처음 켰을 때 한 번만 바뀐 점을 보여 준다.
+      const seen = localStorage.getItem("shotplan-seen-version");
+      localStorage.setItem("shotplan-seen-version", b.appVersion);
+      if (seen !== b.appVersion) setTimeout(() => void showChangelog(seen || "", `새 버전 ${b.appVersion}로 업데이트되었습니다`), 800);
+    }
     if (b.updates) setTimeout(() => api.checkUpdate().then((u) => u && setAppUpdate({ ...u, phase: "ready" })).catch(() => {}), 4e3);
     setProjects(b.projects);
     const lastItem = b.projects.find((p) => p.id === localStorage.getItem("shotplan-last-project"));
@@ -46059,6 +46065,22 @@ function App() {
     setCurrent(p);
     setProjects((old) => [p, ...old.filter((x) => x.id !== p.id)]);
     changed(false);
+  };
+  const showChangelog = async (since = null, title = "업데이트 내역") => {
+    const cmp = (a, b) => {
+      const pa = String(a).split(".").map((n) => parseInt(n, 10) || 0), pb = String(b).split(".").map((n) => parseInt(n, 10) || 0);
+      for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0) ? 1 : -1;
+      return 0;
+    };
+    let list = await api.changelog().catch(() => []);
+    // since가 ""이면(처음 설치·이전 앱에서 옮겨 옴) 최신 버전 내역만, 값이 있으면 그 뒤로 바뀐 내역만 보여 준다.
+    if (since === "") list = list.slice(0, 1);
+    else if (since) list = list.filter((e) => cmp(e.version, since) > 0);
+    if (!list.length) {
+      if (since === null) notify("업데이트 내역이 없습니다.");
+      return;
+    }
+    changesDialog(title, list.map((e) => ({ title: `버전 ${e.version}` + (e.date ? ` · ${e.date}` : ""), detail: e.items.map((i) => "• " + i).join("\n") })));
   };
   const restartForUpdate = async () => {
     if (dirty && !await confirmDialog("저장하지 않은 변경사항이 있습니다. 저장하지 않고 다시 시작할까요?", "다시 시작", "취소")) return;
@@ -46992,6 +47014,7 @@ ${text}`;
       /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("footer", { children: [
         /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { title: dataDirectory, children: "\uAC1C\uC778 PC\uC5D0 \uC800\uC7A5 \xB7 \uACF5\uC720\uB294 \uD504\uB85C\uC81D\uD2B8 \uD30C\uC77C\uB85C" }),
         /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("span", { children: `SHOTPLAN ${appVersion || "0.7.0"} \xB7 \uAD11\uACE0 / \uBE0C\uB79C\uB4DC / \uC81C\uD488` }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("button", { onClick: () => void showChangelog(), children: "\uC5C5\uB370\uC774\uD2B8 \uB0B4\uC5ED" }),
         /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("button", { onClick: () => void api.usage(), children: [
           "AI \uC0AC\uC6A9\uB7C9 \uD655\uC778 ",
           /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(ArrowUpRight, { size: 12 })

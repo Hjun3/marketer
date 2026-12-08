@@ -12,10 +12,10 @@ Shotplan.exe에 들어 있는 Node로 실행한다. 별도 설치는 필요 없�
 
 ## 새 버전 배포
 
-1. `app/package.json`의 `version`을 올린다(예: 0.7.0 → 0.7.1). 커밋하고 push한다.
+1. `app/package.json`의 `version`을 올리고, `app/dist/changelog.json` 맨 위에 그 버전의 바뀐 점을 적는다(앱의 "업데이트 내역"과 업데이트 알림에 그대로 보인다. 없으면 build가 멈춘다). 커밋하고 push한다.
 2. 배포 파일 만들기(서명 키 비밀번호를 묻는다):
 
-        tools\release.cmd build --notes "바뀐 점 한 줄\n두 번째 줄"
+        tools\release.cmd build
 
 3. GitHub 저장소 → Releases → Draft a new release에서 태그(예: v0.7.1)를 만들고 `release\<버전>\` 안의 파일 3개를 올린 뒤 "Set as the latest release"로 게시한다.
 
