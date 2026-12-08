@@ -33247,7 +33247,8 @@ var documentSchema = external_exports.object({
   approvedAt: external_exports.string().max(60),
   generation: external_exports.object({ model: external_exports.string().max(200), at: external_exports.string().max(60) }).strict(),
   customInstructions: external_exports.string().max(4e3).default(""),
-  revisionRequests: external_exports.record(external_exports.string().max(80), external_exports.string().max(1e3)).default({})
+  revisionRequests: external_exports.record(external_exports.string().max(80), external_exports.string().max(1e3)).default({}),
+  productionEdits: external_exports.object({ fields: external_exports.array(external_exports.string().max(40)).max(20), setups: external_exports.record(external_exports.string().max(60), external_exports.array(external_exports.string().max(40)).max(20)) }).optional()
 }).strict();
 function newShot(id) {
   return { id, scene: "SC01", description: "", purpose: "", referenceId: "", narration: "", subtitle: "", size: "\uBBF8\uC815", angle: "\uBBF8\uC815", movement: "\uBBF8\uC815", location: "\uBBF8\uC815", action: "", audio: "", screenSeconds: null, setupMinutes: null, shootMinutes: null, cast: [], props: [], equipment: [], requirementIds: [], sourceQuote: "", priority: "\uD544\uC218", locked: false, origin: "\uC0AC\uC6A9\uC790 \uC791\uC131" };
@@ -45360,6 +45361,17 @@ function NextStep({ doc, disabled, onNavigate }) {
 // src/ui/production-panel.tsx
 var import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
 var lines = (s) => s.split("\n").map((s2) => s2.trim()).filter(Boolean);
+// 촬영 준비 계획에서 사용자가 직접 고친 항목을 기록한다. 촬영안을 다시 써도 이 항목은 유지된다.
+function markProductionEdit(d, key, setupId = "") {
+  d.productionEdits ||= { fields: [], setups: {} };
+  const list = setupId ? d.productionEdits.setups[setupId] ||= [] : d.productionEdits.fields;
+  if (!list.includes(key)) list.push(key);
+}
+function productionEditCount(doc) {
+  const e = doc.productionEdits, ids = new Set(doc.plan?.production?.setups.map((s) => s.id) || []);
+  if (!e || !doc.plan?.production) return 0;
+  return e.fields.length + Object.entries(e.setups).filter(([id]) => ids.has(id)).reduce((n, [, keys]) => n + keys.length, 0);
+}
 function ProductionPanel({ doc, disabled, onChange, onExport }) {
   const p = doc.plan?.production, summary = productionSummary(doc);
   const canMigrate = !!doc.plan && doc.sourceBrief === doc.brief && doc.sourceSettings === settingsKey(doc) && doc.sourceReference === referenceKey(doc.reference) && doc.plan.requirements.every((r) => quoteExists(doc.brief, r.sourceQuote));
@@ -45371,6 +45383,7 @@ function ProductionPanel({ doc, disabled, onChange, onExport }) {
   const updateSetup = (id, key, value) => change((d) => {
     const setup = d.plan?.production?.setups.find((s) => s.id === id);
     if (!setup) return;
+    markProductionEdit(d, key, id);
     if (key === "cast" || key === "props" || key === "equipment") {
       const before = [...setup[key]], next = value;
       setup[key] = next;
@@ -45476,18 +45489,26 @@ function ProductionPanel({ doc, disabled, onChange, onExport }) {
           ] })
         ] }, q.id))
       ] }),
+      productionEditCount(doc) > 0 && /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "banner production-edits", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: `직접 고친 항목 ${productionEditCount(doc)}곳은 촬영안을 다시 써도 그대로 유지됩니다.` }),
+        /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("button", { disabled, onClick: () => void confirmDialog("직접 고친 표시를 지울까요?\n지금 내용은 그대로 남고, 다음에 촬영안을 다시 쓸 때 AI가 촬영 준비 계획 전체를 새로 씁니다.", "표시 지우기").then((ok) => ok && change((d) => {
+          delete d.productionEdits;
+        })), children: "AI에 다시 맡기기" })
+      ] }),
       /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("section", { className: "panel", children: [
         /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("h2", { children: "\uCD2C\uC601 \uAE30\uC900" }),
         /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("label", { className: "field", children: [
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: "Word\uC640 \uC900\uBE44\uC548\uC5D0 \uD45C\uC2DC\uD560 \uC81C\uBAA9" }),
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("input", { disabled, value: p.displayTitle, onChange: (e) => change((d) => {
             d.plan.production.displayTitle = e.target.value;
+            markProductionEdit(d, "displayTitle");
           }) })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("label", { className: "field", children: [
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: "\uC81C\uC791 \uAC00\uC815 \xB7 \uD55C \uC904\uC5D0 \uD558\uB098" }),
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("textarea", { value: p.assumptions.join("\n"), disabled, onChange: (e) => change((d) => {
             d.plan.production.assumptions = lines(e.target.value);
+            markProductionEdit(d, "assumptions");
           }) })
         ] })
       ] }),
@@ -45497,6 +45518,7 @@ function ProductionPanel({ doc, disabled, onChange, onExport }) {
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: "\uC804\uCCB4 \uB179\uC74C \uC9C0\uC2DC" }),
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("textarea", { value: p.recordingNotes, disabled, onChange: (e) => change((d) => {
             d.plan.production.recordingNotes = e.target.value;
+            markProductionEdit(d, "recordingNotes");
           }) })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { className: "muted", children: "\uC6D0\uBB38 \uB300\uC0AC\uC640 \uC9C0\uBB38\uC740 \uD504\uB85C\uC81D\uD2B8\uC5D0 \uBCF4\uAD00\uD569\uB2C8\uB2E4. \uC544\uB798 \uB179\uC74C\uC6A9 \uBCF4\uAE30\uC5D0\uC11C\uB294 \uC54C\uB824\uC9C4 \uD654\uBA74 \uC9C0\uBB38\uACFC \uAC10\uC815 \uAE30\uD638\uB97C \uAD6C\uBD84\uD558\uBA70, \uC22B\uC790\uB294 \uC6D0\uBB38 \uD45C\uAE30\uB97C \uC720\uC9C0\uD569\uB2C8\uB2E4." }),
@@ -45541,6 +45563,7 @@ function ProductionPanel({ doc, disabled, onChange, onExport }) {
             const n = Number(e.target.value);
             if (n >= 0 && n <= 1e4) change((d) => {
               d.plan.production[key] = n;
+              markProductionEdit(d, key);
             });
           } })
         ] }, key)) }),
@@ -45607,6 +45630,7 @@ function ProductionPanel({ doc, disabled, onChange, onExport }) {
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("span", { children: "BGM\xB7\uD6A8\uACFC\uC74C\xB7\uD3B8\uC9D1 \uC804\uB2EC" }),
           /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("textarea", { value: p.audioNotes, disabled, onChange: (e) => change((d) => {
             d.plan.production.audioNotes = e.target.value;
+            markProductionEdit(d, "audioNotes");
           }) })
         ] })
       ] })

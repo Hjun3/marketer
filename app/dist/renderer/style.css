@@ -50,3 +50,5 @@
 .settings-row span{display:flex;flex-direction:column;gap:2px}
 .settings-row small{margin:0}
 .feedback-box .settings-link{background:none;border:0;padding:0;color:#55615c;text-decoration:underline;font-size:12px;margin:2px 0 6px}
+.banner.production-edits{align-items:center;justify-content:space-between;background:#eef3ea;color:#40603f;border-color:#d3e0cc}
+.banner.production-edits button{font-size:10px;padding:6px 10px;flex-shrink:0}
