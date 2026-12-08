@@ -5,7 +5,7 @@ import { join, normalize, isAbsolute, sep } from "node:path";
 import { gunzipSync } from "node:zlib";
 
 // 릴리스 서명용 공개키(ed25519, SPKI DER을 base64로). 비어 있으면 업데이트 기능이 꺼진다.
-export const UPDATE_PUBLIC_KEY = "";
+export const UPDATE_PUBLIC_KEY = "MCowBQYDK2VwAyEAyhUtahT3tnyaDKJZoQ1JPoE0YasxUsQ9C//g5u5z7yE=";
 const DEFAULT_FEED = "https://github.com/Hjun3/marketer/releases/latest/download/";
 const ALLOWED_HOSTS = new Set(["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"]);
 const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
