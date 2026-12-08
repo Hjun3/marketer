@@ -7,6 +7,8 @@ import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sig
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { createInterface } from "node:readline";
+import { ReadStream } from "node:tty";
+import { openSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -24,10 +26,23 @@ const fail = (message) => {
   process.exit(1);
 };
 // 비밀번호 입력: 터미널이면 입력한 글자를 화면에 표시하지 않는다.
-let lineReader = null;
+// Shotplan.exe(Electron)로 실행하면 윈도우에서 표준 입력이 연결되지 않으므로, 콘솔을 직접 열어 키보드 입력을 받는다.
+let lineReader = null, consoleInput;
+function keyboard() {
+  if (consoleInput !== undefined) return consoleInput;
+  consoleInput = process.stdin.isTTY ? process.stdin : null;
+  if (!consoleInput) {
+    try {
+      const stream = new ReadStream(openSync(process.platform === "win32" ? "\\\\.\\CONIN$" : "/dev/tty", "r+"));
+      if (stream.isTTY) consoleInput = stream;
+    } catch {
+    }
+  }
+  return consoleInput;
+}
 async function ask(question) {
   process.stdout.write(question);
-  const stdin = process.stdin;
+  const stdin = keyboard() || process.stdin;
   if (!stdin.isTTY) {
     lineReader ||= createInterface({ input: stdin })[Symbol.asyncIterator]();
     const { value, done } = await lineReader.next();
