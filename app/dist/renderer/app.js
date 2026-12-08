@@ -45827,7 +45827,7 @@ function changesDialog(title, items) {
   ok.focus();
 }
 var MessageSquare = createLucideIcon("message-square", [["path", { d: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", key: "ms1" }]]);
-function feedbackDialog({ kind = "불편한 점", context = "", note = "", screen = "특정 화면 아님" } = {}) {
+function feedbackDialog({ kind = "오류", context = "", note = "", screen = "특정 화면 아님" } = {}) {
   if (document.querySelector(".feedback-box")) return;
   const el = (tag, props = {}, ...children) => {
     const node = Object.assign(document.createElement(tag), props);
