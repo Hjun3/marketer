@@ -1,5 +1,6 @@
 // 업데이트 배포 도구. 사용법은 tools/README.md 참고.
 //   keygen            : 서명용 키를 비밀번호로 잠가서 만든다(개인키는 이 PC에만 저장, 공개키는 화면에 출력).
+//   check             : 비밀번호가 맞는지, 앱에 들어 있는 공개키와 짝이 맞는지만 확인한다(파일은 만들지 않음).
 //   protect           : 비밀번호 없이 저장된 기존 키에 비밀번호를 건다(키 자체는 그대로).
 //   build [--notes "바뀐 점"] [--min-electron 숫자] [--key 경로]
 //                     : app 폴더를 묶어 release/<버전>/ 에 업로드할 파일 3개를 만든다.
@@ -151,6 +152,11 @@ async function build() {
 const command = args[0];
 if (command === "keygen") await keygen();
 else if (command === "protect") await protect();
+else if (command === "check") {
+  const key = await loadPrivate();
+  const embedded = /export const UPDATE_PUBLIC_KEY = "([^"]*)"/.exec(readFileSync(join(app, "dist", "updater.mjs"), "utf8"))?.[1] || "";
+  console.log(embedded === publicKeyOf(key) ? "\n비밀번호가 맞고, 앱에 들어 있는 공개키와도 짝이 맞습니다.\n" : "\n비밀번호는 맞지만 앱에 들어 있는 공개키와 짝이 맞지 않습니다.\n");
+}
 else if (command === "build") await build();
-else fail("사용법: release keygen | release protect | release build --notes \"바뀐 점\"");
+else fail("사용법: release keygen | release protect | release check | release build --notes \"바뀐 점\"");
 process.exit(0);
