@@ -26242,7 +26242,7 @@ app.on("will-quit", () => trace("will-quit"));
 process.on("exit", (code) => trace("exit " + code));
 for (const name of ["session", "logs", "crashes"]) mkdirSync(join5(dataDir, name), { recursive: true });
 // 피드백을 받을 구글 폼. action은 폼의 formResponse 주소, entries는 질문별 entry 번호(예: "entry.123456").
-var FEEDBACK_FORM = { action: "", entries: { kind: "", text: "", version: "", context: "", contact: "" } };
+var FEEDBACK_FORM = { action: "https://docs.google.com/forms/d/e/1FAIpQLSdUnm9bzmvi_yyobET3fD3rRoUPBGMWffqYq82XXnLgH07jAA/formResponse", entries: { kind: "entry.1404572727", text: "entry.103227087", version: "entry.1520995180", context: "entry.903395843", contact: "entry.1226012242" } };
 var FEEDBACK_KINDS = ["오류", "불편한 점", "기능 제안", "기타"];
 // 실제로 실행 중인 버전(업데이트로 받은 버전이면 그 버전).
 var appVersion = () => globalThis.__shotplanBoot?.version || app.getVersion();
